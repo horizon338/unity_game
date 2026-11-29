@@ -10,6 +10,7 @@ public class SpriteBurst : MonoBehaviour
     public float speedMax = 5.5f;
     public float lifetime = 0.5f;
     public float gravity = -18f;
+    public float shardScale = 1f;
     public Color[] palette;
     public int sortingOrder = 12;
 
@@ -28,7 +29,7 @@ public class SpriteBurst : MonoBehaviour
             GameObject go = new GameObject("Shard");
             go.transform.SetParent(transform, false);
             go.transform.position = transform.position + (Vector3)(Random.insideUnitCircle * 0.2f);
-            float scale = Random.Range(0.5f, 1f);
+            float scale = Random.Range(0.5f, 1f) * shardScale;
             go.transform.localScale = new Vector3(scale, scale, 1f);
 
             SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();

@@ -14,7 +14,10 @@ public class CharacterAnimator : MonoBehaviour
     public int walkFrameCount;
     [Tooltip("Frame shown while airborne. -1 disables the airborne pose.")]
     public int airborneFrame = -1;
+    [Tooltip("Frame shown while falling. -1 keeps using the airborne pose.")]
+    public int fallFrame = -1;
     public bool airborne;
+    public bool falling;
 
     SpriteRenderer renderer;
     Vector3 lastPosition;
@@ -47,6 +50,7 @@ public class CharacterAnimator : MonoBehaviour
             target = 1 + Mathf.Abs(step) % (cycle - 1);
         }
         if (airborne && airborneFrame >= 0 && airborneFrame < frames.Length) target = airborneFrame;
+        if (airborne && falling && fallFrame >= 0 && fallFrame < frames.Length) target = fallFrame;
         SetFrame(target);
     }
 

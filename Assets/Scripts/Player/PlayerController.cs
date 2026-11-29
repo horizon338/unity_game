@@ -27,11 +27,21 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Respawn when the player falls below this height.")]
     public float killHeight = -8f;
 
+    [Header("Visual")]
+    [Tooltip("Small dust burst spawned when the player touches down.")]
+    public SpriteBurst landDust;
+
     public static PlayerController Instance { get; private set; }
 
     public int Health { get; private set; }
     public int MaxHealth { get { return maxHealth; } }
     public float HealthFraction { get { return maxHealth > 0 ? (float)Health / maxHealth : 0f; } }
+
+    // Read-only state for visual/effect scripts.
+    public bool Grounded { get { return grounded; } }
+    public bool FacingRight { get { return facingRight; } }
+    public float HorizontalSpeed { get { return body != null ? Mathf.Abs(body.velocity.x) : 0f; } }
+    public float VerticalSpeed { get { return body != null ? body.velocity.y : 0f; } }
 
     Rigidbody2D body;
     SpriteRenderer spriteRenderer;
@@ -41,6 +51,7 @@ public class PlayerController : MonoBehaviour
     Vector3 safePosition;
     bool facingRight = true;
     bool grounded;
+    bool wasGrounded = true;
     bool jumpRequested;
     bool jumping;
     bool jumpCut;
@@ -107,7 +118,20 @@ public class PlayerController : MonoBehaviour
     void FixedUpdate()
     {
         grounded = groundCheck != null && IsGrounded();
-        if (animator != null) animator.airborne = !grounded;
+        bool landed = grounded && !wasGrounded;
+        wasGrounded = grounded;
+
+        if (animator != null)
+        {
+            animator.airborne = !grounded;
+            animator.falling = !grounded && body.velocity.y < -0.5f;
+        }
+
+        if (landed && landDust != null)
+        {
+            Instantiate(landDust, transform.position + new Vector3(0f, -0.7f, 0f), Quaternion.identity);
+        }
+
         if (grounded)
         {
             jumping = false;

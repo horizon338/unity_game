@@ -45,6 +45,7 @@ public static class PrototypeBuilder
         public Sprite goalFlagSprite;
         public Sprite muzzleFlashSprite;
         public SpriteBurst deathBurstPrefab;
+        public SpriteBurst landDustPrefab;
         public Font font;
         public Font cjkFont;
         public Sprite uiCircle;
@@ -221,6 +222,7 @@ public static class PrototypeBuilder
             goalFlagSprite = PixelArt.GoalFlagSprite(),
             muzzleFlashSprite = PixelArt.MuzzleFlashSprite(),
             deathBurstPrefab = CreateBurstPrefab(),
+            landDustPrefab = CreateLandDustPrefab(),
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),
             cjkFont = LoadCjkFont(),
             uiCircle = PixelArt.UiCircle("ui_circle", 256),
@@ -844,10 +846,12 @@ public static class PrototypeBuilder
         controller.invulnerableTime = 1.2f;
         CharacterAnimator playerAnimator = playerGo.AddComponent<CharacterAnimator>();
         playerAnimator.frames = shared.playerFrames;
-        playerAnimator.fps = 8f;
-        // Frames 0..2 are the walk cycle; frame 3 is the airborne pose.
-        playerAnimator.walkFrameCount = 3;
-        playerAnimator.airborneFrame = 3;
+        playerAnimator.fps = 10f;
+        // Frames 0..4 are the run cycle; 5 is rising and 6 is falling.
+        playerAnimator.walkFrameCount = 5;
+        playerAnimator.airborneFrame = 5;
+        playerAnimator.fallFrame = 6;
+        controller.landDust = shared.landDustPrefab;
 
         GameObject groundCheck = new GameObject("GroundCheck");
         groundCheck.transform.SetParent(playerGo.transform, false);
@@ -1965,6 +1969,27 @@ public static class PrototypeBuilder
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
         UnityEngine.Object.DestroyImmediate(go);
         return prefab.GetComponent<EnemyBullet>();
+    }
+
+    // Small dust puff used when the player lands.
+    static SpriteBurst CreateLandDustPrefab()
+    {
+        GameObject go = new GameObject("LandDust");
+        SpriteBurst burst = go.AddComponent<SpriteBurst>();
+        burst.sprite = PixelArt.SolidSprite("dust_puff", Color.white);
+        burst.count = 5;
+        burst.speedMin = 1.2f;
+        burst.speedMax = 2.6f;
+        burst.lifetime = 0.35f;
+        burst.gravity = -4f;
+        burst.shardScale = 0.55f;
+        burst.sortingOrder = 9;
+        burst.palette = new[] { new Color(0.93f, 0.9f, 0.82f), new Color(0.8f, 0.78f, 0.7f), Color.white };
+
+        string path = PrefabDir + "/LandDust.prefab";
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
+        UnityEngine.Object.DestroyImmediate(go);
+        return prefab.GetComponent<SpriteBurst>();
     }
 
     // Prefab with a short sprite-debris burst, spawned when an enemy dies.

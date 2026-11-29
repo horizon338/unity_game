@@ -85,6 +85,45 @@ public static class PixelArt
         "................"
     };
 
+    // Wide contact stride for the four-frame run cycle.
+    static readonly string[] PlayerLegsRunC =
+    {
+        "...kttttttttk...",
+        "....kttk.kttk...",
+        "...kttk...kttk..",
+        "..kTTk.....kTTk.",
+        "..koook...koook.",
+        "..koook...koook.",
+        ".kOOOOk...kOOOOk",
+        "................"
+    };
+
+    // Shifted passing pose so the run does not read as a two-frame loop.
+    static readonly string[] PlayerLegsRunD =
+    {
+        "...kttttttttk...",
+        "...kttk..kttk...",
+        "...kttk..kttk...",
+        "...kTTk..kTTk...",
+        "..koook.koook...",
+        "...koook.koook..",
+        "..kOOOOk.kOOOk..",
+        "................"
+    };
+
+    // Falling pose: legs spread while dropping.
+    static readonly string[] PlayerLegsFall =
+    {
+        "...kttttttttk...",
+        "...kttk..kttk...",
+        "..kttk....kttk..",
+        "..kTTk....kTTk..",
+        ".koook.....koook",
+        ".kOOOOk...kOOOOk",
+        "................",
+        "................"
+    };
+
     static readonly string[] EnemyUpper =
     {
         "................",
@@ -248,7 +287,10 @@ public static class PixelArt
             FromMap("player_idle", Combine(PlayerUpper, PlayerLegsIdle), palette),
             FromMap("player_run1", Combine(PlayerUpper, PlayerLegsRunA), palette),
             FromMap("player_run2", Combine(PlayerUpper, PlayerLegsRunB), palette),
-            FromMap("player_jump", Combine(PlayerUpper, PlayerLegsJump), palette)
+            FromMap("player_run3", Combine(PlayerUpper, PlayerLegsRunC), palette),
+            FromMap("player_run4", Combine(PlayerUpper, PlayerLegsRunD), palette),
+            FromMap("player_jump", Combine(PlayerUpper, PlayerLegsJump), palette),
+            FromMap("player_fall", Combine(PlayerUpper, PlayerLegsFall), palette)
         };
     }
 
@@ -1116,57 +1158,111 @@ public static class PixelArt
         return Import(name, t, true, Ppu);
     }
 
+    // Grass stage treeline: two bands of broadleaf trees with layered crowns and trunks.
     public static Sprite TreelineSprite()
     {
         int w = 4096;
-        int h = 80;
+        int h = 96;
         Texture2D t = NewTex(w, h);
         System.Random rng = new System.Random(77);
 
-        float[] canopy = new float[w];
-        for (int i = 0; i < 720; i++)
+        // Far band: hazy crowns without trunks.
+        DrawBroadleafBand(t, rng, 0f, 16f, 30f, 0.60f, 0.95f,
+            Hex("#1E4426"), Hex("#2C5E33"), Hex("#3E7A42"),
+            Color.clear, Color.clear, false, 31);
+
+        // Near band: taller trees with visible trunks and richer crowns.
+        DrawBroadleafBand(t, rng, 2f, 30f, 60f, 1.00f, 1.45f,
+            Hex("#26512A"), Hex("#3F8A3F"), Hex("#7ED95F"),
+            Hex("#6A4525"), Hex("#3B2412"), true, 61);
+
+        return Import("treeline", t, true, Ppu);
+    }
+
+    static void DrawBroadleafBand(Texture2D t, System.Random rng, float baseY, float minH, float maxH,
+        float spacingMin, float spacingMax,
+        Color dark, Color baseCol, Color light, Color trunk, Color trunkDark, bool withTrunks, int seed)
+    {
+        int x = -24;
+        while (x < t.width + 24)
         {
-            int cx = rng.Next(-16, w + 16);
-            float rx = 4f + (float)rng.NextDouble() * 7f;
-            float ry = 3f + (float)rng.NextDouble() * 5f;
-            float cy = 5f + (float)rng.NextDouble() * 14f;
-            if (i % 9 == 0)
+            float height = Rand(rng, minH, maxH);
+            float crownW = height * Rand(rng, 0.55f, 0.85f);
+            DrawBroadleafTree(t, x, baseY, crownW, height, dark, baseCol, light, trunk, trunkDark, withTrunks, seed + x);
+            x += Mathf.Max(10, Mathf.RoundToInt(crownW * Rand(rng, spacingMin, spacingMax)));
+        }
+    }
+
+    static void DrawBroadleafTree(Texture2D t, int cx, float baseY, float crownW, float height,
+        Color dark, Color baseCol, Color light, Color trunk, Color trunkDark, bool withTrunks, int seed)
+    {
+        float trunkH = withTrunks ? height * 0.30f : 0f;
+        int trunkW = Mathf.Max(2, Mathf.RoundToInt(crownW * 0.09f));
+        if (withTrunks) DrawTreeTrunk(t, cx, baseY, Mathf.RoundToInt(trunkH), trunkW, trunk, trunkDark);
+
+        float crownBottom = baseY + trunkH;
+        float crownH = height - trunkH;
+
+        // Three stacked ellipses give the broad, tiered crown of the reference tree.
+        DrawCrownEllipse(t, cx, crownBottom + crownH * 0.30f, crownW * 0.50f, crownH * 0.36f, dark, baseCol, light, seed);
+        DrawCrownEllipse(t, cx, crownBottom + crownH * 0.58f, crownW * 0.40f, crownH * 0.30f, dark, baseCol, light, seed + 17);
+        DrawCrownEllipse(t, cx, crownBottom + crownH * 0.82f, crownW * 0.29f, crownH * 0.24f, dark, baseCol, light, seed + 31);
+    }
+
+    static void DrawTreeTrunk(Texture2D t, int cx, float baseY, int trunkH, int trunkW, Color trunk, Color trunkDark)
+    {
+        int baseYI = Mathf.RoundToInt(baseY);
+        int half = Mathf.Max(1, trunkW / 2);
+        for (int y = 0; y <= trunkH; y++)
+        {
+            int py = baseYI + y;
+            if (py < 0 || py >= t.height) continue;
+            int hw = half + (y < 3 ? 3 - y : 0); // flared roots
+            for (int dx = -hw; dx <= hw; dx++)
             {
-                ry = 8f + (float)rng.NextDouble() * 6f;
-                cy = 12f + (float)rng.NextDouble() * 10f;
-            }
-            int span = Mathf.CeilToInt(rx);
-            for (int dx = -span; dx <= span; dx++)
-            {
-                int x = cx + dx;
-                if (x < 0 || x >= w) continue;
-                float k = 1f - (dx * dx) / (rx * rx);
-                if (k <= 0f) continue;
-                float top = cy + ry * Mathf.Sqrt(k);
-                if (top > canopy[x]) canopy[x] = top;
+                int px = cx + dx;
+                if (px < 0 || px >= t.width) continue;
+                Color c = trunk;
+                if (dx == -hw) c = Color.Lerp(trunk, Color.white, 0.18f);
+                else if (dx >= hw - 1) c = trunkDark;
+                if (y % 4 == 0 && dx < 0) c = Color.Lerp(c, trunkDark, 0.35f);
+                t.SetPixel(px, py, c);
             }
         }
+    }
 
-        Color baseCol = Hex("#2A5731");
-        Color midCol = Hex("#356B3C");
-        Color rimCol = Hex("#40804A");
-        Color darkCol = Hex("#1B3A22");
+    static void DrawCrownEllipse(Texture2D t, float cx, float cy, float rx, float ry,
+        Color dark, Color baseCol, Color light, int seed)
+    {
+        int x0 = Mathf.FloorToInt(cx - rx);
+        int x1 = Mathf.CeilToInt(cx + rx);
+        int y0 = Mathf.FloorToInt(cy - ry);
+        int y1 = Mathf.CeilToInt(cy + ry);
+        int spanY = Mathf.Max(1, y1 - y0);
 
-        for (int x = 0; x < w; x++)
+        for (int y = y0; y <= y1; y++)
         {
-            int top = Mathf.Clamp(Mathf.RoundToInt(canopy[x]), 0, h - 1);
-            for (int y = 0; y <= top; y++)
+            if (y < 0 || y >= t.height) continue;
+            float ny = (y - cy) / ry;
+            for (int x = x0; x <= x1; x++)
             {
-                Color c = Color.Lerp(darkCol, baseCol, y / (float)h);
-                if (y == top) c = rimCol;
-                else if (y == top - 1) c = Color.Lerp(midCol, rimCol, 0.6f);
-                float v = Hash(x * 13 + y * 3, 9) * 0.10f - 0.05f;
-                c = new Color(c.r + v, c.g + v, c.b + v, 1f);
+                if (x < 0 || x >= t.width) continue;
+                float nx = (x - cx) / rx;
+                float d = nx * nx + ny * ny;
+                if (d > 1f) continue;
+
+                float k = (y - y0) / (float)spanY; // 0 bottom .. 1 top
+                Color c = Color.Lerp(dark, baseCol, Mathf.Clamp01(k * 1.5f));
+                if (k > 0.62f) c = Color.Lerp(c, light, Mathf.Clamp01((k - 0.62f) / 0.38f * 0.75f));
+
+                float edge = 1f - Mathf.Sqrt(d);
+                if (edge < 0.12f) c = Color.Lerp(c, dark, 0.30f);
+
+                float n = Hash(x * 31 + y * 17 + seed, seed) * 0.14f - 0.07f;
+                c = new Color(c.r + n, c.g + n, c.b + n, 1f);
                 t.SetPixel(x, y, c);
             }
         }
-
-        return Import("treeline", t, true, Ppu);
     }
 
     // Snow stage treeline: two bands of jagged pines, hazy far band behind a darker near band.

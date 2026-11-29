@@ -51,6 +51,7 @@ MonoBehaviour:
   speedMax: 5.5
   lifetime: 0.5
   gravity: -18
+  shardScale: 1
   palette:
   - {r: 1, g: 1, b: 1, a: 1}
   - {r: 1, g: 0.85, b: 0.55, a: 1}
