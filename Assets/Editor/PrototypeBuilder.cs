@@ -49,6 +49,7 @@ public static class PrototypeBuilder
         public Sprite menuButtonGreen;
         public Sprite menuButtonRed;
         public Sprite menuButtonOrange;
+        public Sprite menuButtonPauseSquare;
         public Font font;
         public Font cjkFont;
         public Sprite uiCircle;
@@ -226,6 +227,7 @@ public static class PrototypeBuilder
             menuButtonGreen = LoadUiSprite("Assets/Art/UI/menu_button_green.png"),
             menuButtonRed = LoadUiSprite("Assets/Art/UI/menu_button_red.png"),
             menuButtonOrange = LoadUiSprite("Assets/Art/UI/menu_button_orange.png"),
+            menuButtonPauseSquare = LoadUiSprite("Assets/Art/UI/menu_button_pause_square.png"),
             muzzleFlashSprite = PixelArt.MuzzleFlashSprite(),
             deathBurstPrefab = CreateBurstPrefab(),
             landDustPrefab = CreateLandDustPrefab(),
@@ -1140,15 +1142,15 @@ public static class PrototypeBuilder
         pauseRect.pivot = new Vector2(0.5f, 0.5f);
         pauseRect.anchoredPosition = Vector2.zero;
         Image pauseImage = pauseGo.GetComponent<Image>();
-        pauseImage.sprite = shared.uiButton;
-        pauseImage.color = new Color(1f, 1f, 1f, 0.28f);
+        pauseImage.sprite = shared.menuButtonPauseSquare;
+        pauseImage.color = Color.white;
         Button pauseButton = pauseGo.GetComponent<Button>();
         pauseButton.targetGraphic = pauseImage;
         DpSize pauseSize = pauseGo.GetComponent<DpSize>();
         pauseSize.canvas = canvas;
-        pauseSize.widthDp = 132f;
-        pauseSize.heightDp = 58f;
-        pauseSize.offsetDp = new Vector2(-84f, -50f);
+        pauseSize.widthDp = 96f;
+        pauseSize.heightDp = 96f;
+        pauseSize.offsetDp = new Vector2(-72f, -64f);
 
         GameObject pauseLabelGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
         pauseLabelGo.transform.SetParent(pauseGo.transform, false);
@@ -1156,10 +1158,14 @@ public static class PrototypeBuilder
         Text pauseText = pauseLabelGo.GetComponent<Text>();
         pauseText.font = shared.cjkFont;
         pauseText.text = "暂停";
-        pauseText.fontSize = 26;
+        pauseText.fontSize = 32;
+        pauseText.fontStyle = FontStyle.Bold;
         pauseText.alignment = TextAnchor.MiddleCenter;
         pauseText.color = Color.white;
         pauseText.raycastTarget = false;
+        Outline pauseOutline = pauseLabelGo.AddComponent<Outline>();
+        pauseOutline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        pauseOutline.effectDistance = new Vector2(2f, -2f);
 
         // Full-screen pause overlay, hidden until the pause button is tapped.
         Button resumeButton;
@@ -1441,10 +1447,10 @@ public static class PrototypeBuilder
         CreateMenuText(card.transform, shared.cjkFont, "暂停", 72, Color.white,
             new Vector2(0f, 190f), new Vector2(600f, 100f), true);
 
-        resumeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.uiButton, "继续游戏",
-            new Vector2(0f, 10f), new Vector2(460f, 120f), new Color(0.24f, 0.52f, 0.30f, 0.96f));
-        homeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.uiButton, "返回主页",
-            new Vector2(0f, -140f), new Vector2(460f, 120f), new Color(0.32f, 0.33f, 0.38f, 0.96f));
+        resumeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonGreen, "继续游戏",
+            new Vector2(0f, 10f), new Vector2(460f, 115f), Color.white);
+        homeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonOrange, "返回主页",
+            new Vector2(0f, -140f), new Vector2(460f, 115f), Color.white);
 
         panel.SetActive(false);
         return panel;
@@ -1504,10 +1510,10 @@ public static class PrototypeBuilder
         Button prevButton = CreateArrowButton(panel.transform, shared, new Vector2(-560f, 90f), 90f);
         Button nextButton = CreateArrowButton(panel.transform, shared, new Vector2(560f, 90f), -90f);
 
-        Button startButton = CreateMenuButton(panel.transform, shared.cjkFont, shared.uiButton, "开始",
-            new Vector2(0f, -440f), new Vector2(360f, 96f), new Color(0.72f, 0.40f, 0.16f, 0.96f), 40);
-        Button backButton = CreateMenuButton(panel.transform, shared.cjkFont, shared.uiButton, "返回",
-            new Vector2(-760f, 430f), new Vector2(220f, 84f), new Color(0.32f, 0.33f, 0.38f, 0.96f), 32);
+        Button startButton = CreateMenuButton(panel.transform, shared.cjkFont, shared.menuButtonGreen, "开始",
+            new Vector2(0f, -440f), new Vector2(360f, 90f), Color.white, 40);
+        Button backButton = CreateMenuButton(panel.transform, shared.cjkFont, shared.menuButtonOrange, "返回",
+            new Vector2(-760f, 430f), new Vector2(280f, 70f), Color.white, 32);
 
         LevelSelectUI ui = panel.GetComponent<LevelSelectUI>();
         ui.panel = panel;
@@ -2052,26 +2058,33 @@ public static class PrototypeBuilder
     {
         try
         {
-            EditorSceneManager.OpenScene(MainMenuPath);
-            foreach (Image image in UnityEngine.Object.FindObjectsOfType<Image>())
-            {
-                Debug.Log("[Menu] image '" + image.gameObject.name + "' sprite="
-                    + (image.sprite != null ? image.sprite.name : "NULL"));
-            }
-            foreach (Button button in UnityEngine.Object.FindObjectsOfType<Button>())
-            {
-                Text label = button.GetComponentInChildren<Text>();
-                Debug.Log("[Menu] button '" + button.gameObject.name + "' label='"
-                    + (label != null ? label.text : "none") + "' bold="
-                    + (label != null && label.fontStyle == FontStyle.Bold) + " outline="
-                    + (label != null && label.GetComponent<Outline>() != null));
-            }
+            InspectUiScene(MainMenuPath);
+            InspectUiScene(Stage1Path);
             EditorApplication.Exit(0);
         }
         catch (Exception e)
         {
             Debug.LogError("[Menu] inspect failed: " + e);
             EditorApplication.Exit(1);
+        }
+    }
+
+    static void InspectUiScene(string path)
+    {
+        EditorSceneManager.OpenScene(path);
+        Debug.Log("[Menu] scene " + path);
+        foreach (Image image in UnityEngine.Object.FindObjectsOfType<Image>(true))
+        {
+            Debug.Log("[Menu] image '" + image.gameObject.name + "' sprite="
+                + (image.sprite != null ? image.sprite.name : "NULL"));
+        }
+        foreach (Button button in UnityEngine.Object.FindObjectsOfType<Button>(true))
+        {
+            Text label = button.GetComponentInChildren<Text>();
+            Debug.Log("[Menu] button '" + button.gameObject.name + "' label='"
+                + (label != null ? label.text : "none") + "' bold="
+                + (label != null && label.fontStyle == FontStyle.Bold) + " outline="
+                + (label != null && label.GetComponent<Outline>() != null));
         }
     }
 
