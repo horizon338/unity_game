@@ -46,6 +46,9 @@ public static class PrototypeBuilder
         public Sprite muzzleFlashSprite;
         public SpriteBurst deathBurstPrefab;
         public SpriteBurst landDustPrefab;
+        public Sprite menuButtonGreen;
+        public Sprite menuButtonRed;
+        public Sprite menuButtonOrange;
         public Font font;
         public Font cjkFont;
         public Sprite uiCircle;
@@ -220,6 +223,9 @@ public static class PrototypeBuilder
             cloudSprite = PixelArt.CloudSprite(5001),
             vignetteSprite = PixelArt.VignetteSprite(),
             goalFlagSprite = PixelArt.GoalFlagSprite(),
+            menuButtonGreen = LoadUiSprite("Assets/Art/UI/menu_button_green.png"),
+            menuButtonRed = LoadUiSprite("Assets/Art/UI/menu_button_red.png"),
+            menuButtonOrange = LoadUiSprite("Assets/Art/UI/menu_button_orange.png"),
             muzzleFlashSprite = PixelArt.MuzzleFlashSprite(),
             deathBurstPrefab = CreateBurstPrefab(),
             landDustPrefab = CreateLandDustPrefab(),
@@ -1269,6 +1275,31 @@ public static class PrototypeBuilder
         }
     }
 
+    // UI sprites (menu buttons) live in Assets/Art/UI and use a smooth bilinear import.
+    static Sprite LoadUiSprite(string path)
+    {
+        TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (importer == null) throw new Exception("UI sprite missing at " + path);
+
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.spritePixelsPerUnit = 100f;
+        importer.filterMode = FilterMode.Bilinear;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.mipmapEnabled = false;
+        importer.alphaIsTransparency = true;
+
+        TextureImporterSettings settings = new TextureImporterSettings();
+        importer.ReadTextureSettings(settings);
+        settings.spriteAlignment = (int)SpriteAlignment.Center;
+        importer.SetTextureSettings(settings);
+        importer.SaveAndReimport();
+
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (sprite == null) throw new Exception("UI sprite failed to import: " + path);
+        return sprite;
+    }
+
     static Font LoadCjkFont()
     {
         const string path = "Assets/Fonts/NotoSansSC.otf";
@@ -1339,9 +1370,15 @@ public static class PrototypeBuilder
         text.font = font;
         text.text = label;
         text.fontSize = fontSize;
+        text.fontStyle = FontStyle.Bold;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = Color.white;
         text.raycastTarget = false;
+
+        // Dark outline keeps the label readable on the ornate plates.
+        Outline outline = labelGo.AddComponent<Outline>();
+        outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+        outline.effectDistance = new Vector2(2f, -2f);
 
         return button;
     }
@@ -1533,12 +1570,12 @@ public static class PrototypeBuilder
         CreateMenuText(safeGo.transform, shared.cjkFont, "像素横版射击原型", 46, new Color(0.85f, 0.9f, 1f, 0.9f),
             new Vector2(0f, 215f), new Vector2(1200f, 80f), true);
 
-        Button startButton = CreateMenuButton(safeGo.transform, shared.cjkFont, shared.uiButton, "开始游戏",
-            new Vector2(0f, 40f), new Vector2(500f, 120f), new Color(0.72f, 0.40f, 0.16f, 0.96f));
-        Button selectButton = CreateMenuButton(safeGo.transform, shared.cjkFont, shared.uiButton, "选择关卡",
-            new Vector2(0f, -110f), new Vector2(500f, 120f), new Color(0.20f, 0.38f, 0.58f, 0.96f));
-        Button quitButton = CreateMenuButton(safeGo.transform, shared.cjkFont, shared.uiButton, "退出游戏",
-            new Vector2(0f, -260f), new Vector2(500f, 120f), new Color(0.32f, 0.33f, 0.38f, 0.96f));
+        Button startButton = CreateMenuButton(safeGo.transform, shared.cjkFont, shared.menuButtonGreen, "开始游戏",
+            new Vector2(0f, 40f), new Vector2(500f, 120f), Color.white);
+        Button selectButton = CreateMenuButton(safeGo.transform, shared.cjkFont, shared.menuButtonRed, "选择关卡",
+            new Vector2(0f, -110f), new Vector2(500f, 120f), Color.white);
+        Button quitButton = CreateMenuButton(safeGo.transform, shared.cjkFont, shared.menuButtonOrange, "退出游戏",
+            new Vector2(0f, -260f), new Vector2(500f, 120f), Color.white);
 
         GameObject levelPanel = BuildLevelSelectPanel(safeGo.transform, shared);
         LevelSelectUI levelSelect = levelPanel.GetComponent<LevelSelectUI>();
@@ -2008,6 +2045,34 @@ public static class PrototypeBuilder
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
         UnityEngine.Object.DestroyImmediate(go);
         return prefab.GetComponent<SpriteBurst>();
+    }
+
+    // Read-only diagnostic: report the menu button sprites and label styling.
+    public static void InspectMenuBatch()
+    {
+        try
+        {
+            EditorSceneManager.OpenScene(MainMenuPath);
+            foreach (Image image in UnityEngine.Object.FindObjectsOfType<Image>())
+            {
+                Debug.Log("[Menu] image '" + image.gameObject.name + "' sprite="
+                    + (image.sprite != null ? image.sprite.name : "NULL"));
+            }
+            foreach (Button button in UnityEngine.Object.FindObjectsOfType<Button>())
+            {
+                Text label = button.GetComponentInChildren<Text>();
+                Debug.Log("[Menu] button '" + button.gameObject.name + "' label='"
+                    + (label != null ? label.text : "none") + "' bold="
+                    + (label != null && label.fontStyle == FontStyle.Bold) + " outline="
+                    + (label != null && label.GetComponent<Outline>() != null));
+            }
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[Menu] inspect failed: " + e);
+            EditorApplication.Exit(1);
+        }
     }
 
     // Read-only diagnostic: open every scene and report components with a missing script.
