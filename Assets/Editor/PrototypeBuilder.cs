@@ -51,6 +51,10 @@ public static class PrototypeBuilder
         public Sprite menuButtonOrange;
         public Sprite menuButtonPauseSquare;
         public Sprite menuPanel;
+        public Sprite joystickBase;
+        public Sprite joystickKnob;
+        public Sprite fireButtonRound;
+        public Sprite jumpButtonRound;
         public Font font;
         public Font cjkFont;
         public Sprite uiCircle;
@@ -230,6 +234,10 @@ public static class PrototypeBuilder
             menuButtonOrange = LoadUiSprite("Assets/Art/UI/menu_button_orange.png"),
             menuButtonPauseSquare = LoadUiSprite("Assets/Art/UI/menu_button_pause_square.png"),
             menuPanel = LoadUiSprite("Assets/Art/UI/menu_panel.png"),
+            joystickBase = LoadUiSprite("Assets/Art/UI/joystick_base.png"),
+            joystickKnob = LoadUiSprite("Assets/Art/UI/joystick_knob.png"),
+            fireButtonRound = LoadUiSprite("Assets/Art/UI/button_fire_round.png"),
+            jumpButtonRound = LoadUiSprite("Assets/Art/UI/button_jump_round.png"),
             muzzleFlashSprite = PixelArt.MuzzleFlashSprite(),
             deathBurstPrefab = CreateBurstPrefab(),
             landDustPrefab = CreateLandDustPrefab(),
@@ -1086,8 +1094,8 @@ public static class PrototypeBuilder
         stickRect.pivot = new Vector2(0.5f, 0.5f);
         stickRect.anchoredPosition = Vector2.zero;
         Image stickImage = stickGo.GetComponent<Image>();
-        stickImage.sprite = shared.uiCircle;
-        stickImage.color = new Color(1f, 1f, 1f, 0.12f);
+        stickImage.sprite = shared.joystickBase;
+        stickImage.color = Color.white;
         DpSize stickSize = stickGo.GetComponent<DpSize>();
         stickSize.canvas = canvas;
         stickSize.widthDp = 150f;
@@ -1101,25 +1109,10 @@ public static class PrototypeBuilder
         knobRect.anchorMax = new Vector2(0.5f, 0.5f);
         knobRect.pivot = new Vector2(0.5f, 0.5f);
         knobRect.anchoredPosition = Vector2.zero;
-        // Thin outer ring so the stick stays readable over busy ground textures.
-        GameObject ringGo = new GameObject("Ring", typeof(RectTransform), typeof(Image), typeof(DpSize));
-        ringGo.transform.SetParent(stickGo.transform, false);
-        RectTransform ringRect = (RectTransform)ringGo.transform;
-        ringRect.anchorMin = new Vector2(0.5f, 0.5f);
-        ringRect.anchorMax = new Vector2(0.5f, 0.5f);
-        ringRect.pivot = new Vector2(0.5f, 0.5f);
-        Image ringImage = ringGo.GetComponent<Image>();
-        ringImage.sprite = shared.uiRing;
-        ringImage.color = new Color(1f, 1f, 1f, 0.34f);
-        ringImage.raycastTarget = false;
-        DpSize ringSize = ringGo.GetComponent<DpSize>();
-        ringSize.canvas = canvas;
-        ringSize.widthDp = 150f;
-        ringSize.heightDp = 150f;
 
         Image knobImage = knobGo.GetComponent<Image>();
-        knobImage.sprite = shared.uiKnob;
-        knobImage.color = new Color(1f, 1f, 1f, 0.72f);
+        knobImage.sprite = shared.joystickKnob;
+        knobImage.color = Color.white;
         knobImage.raycastTarget = false;
         DpSize knobSize = knobGo.GetComponent<DpSize>();
         knobSize.canvas = canvas;
@@ -1128,12 +1121,12 @@ public static class PrototypeBuilder
         stickGo.GetComponent<OnScreenStick>().knob = knobRect;
 
         // Action buttons, bottom-right, 92 dp each with 10 dp gap (offsets are measured from the bottom-right anchor).
-        CreateButton(safeGo.transform, canvas, font, shared.uiCircle, shared.uiArrow, "JumpButton", OnScreenButtonType.Jump, "JUMP",
-            new Color(0.16f, 0.42f, 0.24f, 0.72f), new Color(0.32f, 0.62f, 0.36f, 0.42f),
-            new Vector2(-68f, 68f), 92f, 36f, 30f, 12f);
-        CreateButton(safeGo.transform, canvas, font, shared.uiCircle, shared.uiBulletIcon, "FireButton", OnScreenButtonType.Fire, "FIRE",
-            new Color(0.66f, 0.19f, 0.14f, 0.72f), new Color(0.86f, 0.34f, 0.23f, 0.42f),
-            new Vector2(-170f, 68f), 92f, 46f, 19f, 14f);
+        CreateButton(safeGo.transform, canvas, font, shared.jumpButtonRound, shared.uiArrow, "JumpButton", OnScreenButtonType.Jump, "JUMP",
+            Color.white, Color.clear,
+            new Vector2(-68f, 68f), 92f, 36f, 30f, 12f, false);
+        CreateButton(safeGo.transform, canvas, font, shared.fireButtonRound, shared.uiBulletIcon, "FireButton", OnScreenButtonType.Fire, "FIRE",
+            Color.white, Color.clear,
+            new Vector2(-170f, 68f), 92f, 46f, 19f, 14f, false);
 
         // Pause button, top-right (replaces the old AUTO toggle).
         GameObject pauseGo = new GameObject("PauseButton", typeof(RectTransform), typeof(Image), typeof(Button), typeof(DpSize));
@@ -1615,7 +1608,8 @@ public static class PrototypeBuilder
 
     static void CreateButton(Transform parent, Canvas canvas, Font font, Sprite circle, Sprite icon, string name,
         OnScreenButtonType type, string label, Color baseColor, Color innerColor,
-        Vector2 offsetDp, float sizeDp, float iconWidthDp, float iconHeightDp, float iconOffsetYDp)
+        Vector2 offsetDp, float sizeDp, float iconWidthDp, float iconHeightDp, float iconOffsetYDp,
+        bool showInner = true)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(OnScreenButton), typeof(DpSize));
         go.transform.SetParent(parent, false);
@@ -1639,21 +1633,24 @@ public static class PrototypeBuilder
         button.type = type;
         button.image = image;
 
-        // Lighter inner disc gives the button a raised face.
-        GameObject innerGo = new GameObject("Inner", typeof(RectTransform), typeof(Image), typeof(DpSize));
-        innerGo.transform.SetParent(go.transform, false);
-        RectTransform innerRect = (RectTransform)innerGo.transform;
-        innerRect.anchorMin = new Vector2(0.5f, 0.5f);
-        innerRect.anchorMax = new Vector2(0.5f, 0.5f);
-        innerRect.pivot = new Vector2(0.5f, 0.5f);
-        Image innerImage = innerGo.GetComponent<Image>();
-        innerImage.sprite = circle;
-        innerImage.color = innerColor;
-        innerImage.raycastTarget = false;
-        DpSize innerSize = innerGo.GetComponent<DpSize>();
-        innerSize.canvas = canvas;
-        innerSize.widthDp = sizeDp - 12f;
-        innerSize.heightDp = sizeDp - 12f;
+        // Optional lighter inner disc gives simple buttons a raised face.
+        if (showInner)
+        {
+            GameObject innerGo = new GameObject("Inner", typeof(RectTransform), typeof(Image), typeof(DpSize));
+            innerGo.transform.SetParent(go.transform, false);
+            RectTransform innerRect = (RectTransform)innerGo.transform;
+            innerRect.anchorMin = new Vector2(0.5f, 0.5f);
+            innerRect.anchorMax = new Vector2(0.5f, 0.5f);
+            innerRect.pivot = new Vector2(0.5f, 0.5f);
+            Image innerImage = innerGo.GetComponent<Image>();
+            innerImage.sprite = circle;
+            innerImage.color = innerColor;
+            innerImage.raycastTarget = false;
+            DpSize innerSize = innerGo.GetComponent<DpSize>();
+            innerSize.canvas = canvas;
+            innerSize.widthDp = sizeDp - 12f;
+            innerSize.heightDp = sizeDp - 12f;
+        }
 
         GameObject iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image), typeof(DpSize));
         iconGo.transform.SetParent(go.transform, false);
@@ -1665,6 +1662,9 @@ public static class PrototypeBuilder
         iconImage.sprite = icon;
         iconImage.color = new Color(1f, 1f, 1f, 0.95f);
         iconImage.raycastTarget = false;
+        Shadow iconShadow = iconGo.AddComponent<Shadow>();
+        iconShadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
+        iconShadow.effectDistance = new Vector2(2f, -2f);
         DpSize iconSize = iconGo.GetComponent<DpSize>();
         iconSize.canvas = canvas;
         iconSize.widthDp = iconWidthDp;
@@ -1681,14 +1681,20 @@ public static class PrototypeBuilder
         text.font = font;
         text.text = label;
         text.fontSize = 20;
+        text.fontStyle = FontStyle.Bold;
         text.alignment = TextAnchor.MiddleCenter;
         text.color = new Color(1f, 1f, 1f, 0.92f);
         text.raycastTarget = false;
+        Outline labelOutline = labelGo.AddComponent<Outline>();
+        labelOutline.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        labelOutline.effectDistance = new Vector2(2f, -2f);
         DpSize labelSize = labelGo.GetComponent<DpSize>();
         labelSize.canvas = canvas;
         labelSize.widthDp = sizeDp;
         labelSize.heightDp = 26f;
         labelSize.offsetDp = new Vector2(0f, 14f);
+
+        button.label = text;
     }
 
     static void CreateEnemy(Sprite[] frames, Vector3 position, float patrol,

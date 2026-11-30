@@ -8,12 +8,13 @@ public enum OnScreenButtonType
     Fire
 }
 
-// Touch button for jump or fire. FIRE toggles continuous fire on and off; the button turns
-// orange while firing.
+// Touch button for jump or fire. FIRE toggles continuous fire on and off; the label switches
+// to AUTO while firing. The ornate sprite itself is never tinted.
 public class OnScreenButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
 {
     public OnScreenButtonType type;
     public Image image;
+    public Text label;
 
     Color normalColor;
     Color pressedColor;
@@ -24,7 +25,7 @@ public class OnScreenButton : MonoBehaviour, IPointerDownHandler, IPointerUpHand
         normalColor = image.color;
         pressedColor = new Color(normalColor.r * 0.75f, normalColor.g * 0.75f, normalColor.b * 0.75f,
             Mathf.Min(1f, normalColor.a + 0.2f));
-        RefreshColor();
+        RefreshState();
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -39,7 +40,7 @@ public class OnScreenButton : MonoBehaviour, IPointerDownHandler, IPointerUpHand
 
         // Toggle continuous fire on or off.
         InputBridge.OnScreenFireAuto = !InputBridge.OnScreenFireAuto;
-        RefreshColor();
+        RefreshState();
     }
 
     public void OnPointerUp(PointerEventData eventData)
@@ -51,14 +52,19 @@ public class OnScreenButton : MonoBehaviour, IPointerDownHandler, IPointerUpHand
             return;
         }
 
-        RefreshColor();
+        if (image != null) image.color = normalColor;
+        RefreshState();
     }
 
-    void RefreshColor()
+    void RefreshState()
     {
-        if (image == null || type != OnScreenButtonType.Fire) return;
-        image.color = InputBridge.OnScreenFireAuto
-            ? new Color(0.95f, 0.62f, 0.16f, 0.85f)
-            : normalColor;
+        if (image != null) image.color = normalColor;
+
+        if (label == null) return;
+        bool autoFire = type == OnScreenButtonType.Fire && InputBridge.OnScreenFireAuto;
+        label.text = type == OnScreenButtonType.Fire ? (autoFire ? "AUTO" : "FIRE") : "JUMP";
+        label.color = autoFire
+            ? new Color(1f, 0.78f, 0.25f, 0.95f)
+            : new Color(1f, 1f, 1f, 0.92f);
     }
 }
