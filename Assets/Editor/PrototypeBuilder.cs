@@ -50,6 +50,7 @@ public static class PrototypeBuilder
         public Sprite menuButtonRed;
         public Sprite menuButtonOrange;
         public Sprite menuButtonPauseSquare;
+        public Sprite menuPanel;
         public Font font;
         public Font cjkFont;
         public Sprite uiCircle;
@@ -228,6 +229,7 @@ public static class PrototypeBuilder
             menuButtonRed = LoadUiSprite("Assets/Art/UI/menu_button_red.png"),
             menuButtonOrange = LoadUiSprite("Assets/Art/UI/menu_button_orange.png"),
             menuButtonPauseSquare = LoadUiSprite("Assets/Art/UI/menu_button_pause_square.png"),
+            menuPanel = LoadUiSprite("Assets/Art/UI/menu_panel.png"),
             muzzleFlashSprite = PixelArt.MuzzleFlashSprite(),
             deathBurstPrefab = CreateBurstPrefab(),
             landDustPrefab = CreateLandDustPrefab(),
@@ -1170,7 +1172,8 @@ public static class PrototypeBuilder
         // Full-screen pause overlay, hidden until the pause button is tapped.
         Button resumeButton;
         Button homeButton;
-        GameObject pausePanel = BuildPausePanel(safeGo.transform, shared, out resumeButton, out homeButton);
+        // Parent the dialog to the Canvas (not the safe-area panel) so it is centred on screen.
+        GameObject pausePanel = BuildPausePanel(canvasGo.transform, shared, out resumeButton, out homeButton);
 
         GameObject pauseUiGo = new GameObject("PauseUI", typeof(PauseMenuUI));
         pauseUiGo.transform.SetParent(safeGo.transform, false);
@@ -1334,6 +1337,8 @@ public static class PrototypeBuilder
         text.fontSize = size;
         text.color = color;
         text.alignment = alignment;
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
         text.raycastTarget = false;
 
         if (shadow)
@@ -1441,11 +1446,11 @@ public static class PrototypeBuilder
         cardRect.anchoredPosition = Vector2.zero;
         cardRect.sizeDelta = new Vector2(760f, 560f);
         Image cardImage = card.GetComponent<Image>();
-        cardImage.sprite = shared.uiButton;
-        cardImage.color = new Color(0.10f, 0.13f, 0.19f, 0.98f);
+        cardImage.sprite = shared.menuPanel;
+        cardImage.color = Color.white;
 
-        CreateMenuText(card.transform, shared.cjkFont, "暂停", 72, Color.white,
-            new Vector2(0f, 190f), new Vector2(600f, 100f), true);
+        CreateMenuText(card.transform, shared.cjkFont, "暂停", 56, new Color(1f, 0.95f, 0.82f),
+            new Vector2(0f, 189f), new Vector2(600f, 100f), true);
 
         resumeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonGreen, "继续游戏",
             new Vector2(0f, 10f), new Vector2(460f, 115f), Color.white);
