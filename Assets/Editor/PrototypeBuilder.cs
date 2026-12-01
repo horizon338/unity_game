@@ -105,6 +105,7 @@ public static class PrototypeBuilder
         public Vector3 goalPosition;
         public string nextScene;
         public bool stageClearLabel;
+        public bool boss;
 
         // Difficulty tuning: later stages fire faster and from further away.
         public float enemyFireInterval = 2.6f;
@@ -305,19 +306,16 @@ public static class PrototypeBuilder
                 new[] { 84, 88, 2 },
                 new[] { 100, 104, 3 },
                 new[] { 132, 136, 2 },
-                new[] { 136, 140, 3 },
-                new[] { 170, 174, 3 },
-                new[] { 176, 180, 2 }
+                new[] { 136, 140, 3 }
             },
             enemies = new[]
             {
                 E(14f, 1.69f, 2f), E(28f, 1.69f, 2f), E(40f, 1.69f, 2f), E(50f, 1.69f, 2f),
                 E(62f, 1.69f, 2f), E(76f, 1.69f, 2f), E(88f, 1.69f, 2f), E(100f, 1.69f, 3f),
                 E(108f, 1.69f, 2f), E(114f, 1.69f, 2f), E(130f, 1.69f, 2f), E(144f, 1.69f, 2f),
-                E(152f, 1.69f, 2f), E(164f, 1.69f, 2f), E(180f, 1.69f, 2f), E(184f, 1.69f, 2f),
+                E(152f, 1.69f, 2f),
                 E(10f, 4.69f, 1.5f), E(66f, 4.69f, 1.5f), E(102f, 4.69f, 1.5f), E(138f, 4.69f, 1.5f),
-                E(172f, 4.69f, 1.5f),
-                E(44f, 3.69f, 1.5f), E(86f, 3.69f, 1.5f), E(134f, 3.69f, 1.5f), E(178f, 3.69f, 1.5f)
+                E(44f, 3.69f, 1.5f), E(86f, 3.69f, 1.5f), E(134f, 3.69f, 1.5f)
             },
 
             playerX = 0f,
@@ -336,6 +334,7 @@ public static class PrototypeBuilder
             goalPosition = new Vector3(185f, 2f, 0f),
             nextScene = "Stage02",
             stageClearLabel = false,
+            boss = true,
 
             decoSmall = LoadGroundDecorSet("weed"),
             decoBush = LoadGroundDecorSet("bush"),
@@ -919,7 +918,20 @@ public static class PrototypeBuilder
         CreateInvisibleWall(spec.wallRightX, 8f);
 
         GameObject safeGo = SetupTouchUI(shared, cam, controller, shared.playerFrames[0], spec.stageLabel, playerGo.transform);
-        CreateGoal(spec, safeGo.transform, shared);
+        GameObject goalObject = CreateGoal(spec, safeGo.transform, shared);
+
+        if (spec.boss)
+        {
+            // Boss arena: seal the entrance, gate the goal, and show the boss bar on wake-up.
+            GameObject gate = CreateInvisibleWall(182.5f, 8f);
+            GameObject arenaWall = CreateInvisibleWall(160f, 8f);
+            arenaWall.SetActive(false);
+            if (goalObject != null) goalObject.SetActive(false);
+
+            Image bossFill;
+            GameObject bossBar = BuildBossBar(shared, safeGo.transform, out bossFill);
+            CreateBoss(shared, goalObject, gate, arenaWall, bossBar, bossFill);
+        }
 
         if (spec.ambientParticles && spec.ambientSprite != null)
         {
@@ -1180,9 +1192,9 @@ public static class PrototypeBuilder
         return safeGo;
     }
 
-    static void CreateGoal(LevelSpec spec, Transform uiParent, Shared shared)
+    static GameObject CreateGoal(LevelSpec spec, Transform uiParent, Shared shared)
     {
-        if (spec.goalSprite == null) return;
+        if (spec.goalSprite == null) return null;
 
         GameObject go = new GameObject("Goal");
         go.transform.position = spec.goalPosition;
@@ -1200,6 +1212,8 @@ public static class PrototypeBuilder
         {
             goal.clearMessage = CreateClearLabel(uiParent, shared.font);
         }
+
+        return go;
     }
 
     // Hidden overlay shown by the final stage's goal.
@@ -1236,6 +1250,7 @@ public static class PrototypeBuilder
         "Assets/Scripts/Core/FrameRateSetup.cs",
         "Assets/Scripts/Core/LevelGoal.cs",
         "Assets/Scripts/Core/PhysicsSetup.cs",
+        "Assets/Scripts/Combat/Boss.cs",
         "Assets/Scripts/Combat/Bullet.cs",
         "Assets/Scripts/Combat/Enemy.cs",
         "Assets/Scripts/Combat/EnemyBullet.cs",
@@ -1806,12 +1821,13 @@ public static class PrototypeBuilder
     }
 
     // Static collider with no renderer: blocks the player at the ends of the level.
-    static void CreateInvisibleWall(float x, float centerY)
+    static GameObject CreateInvisibleWall(float x, float centerY)
     {
         GameObject go = new GameObject("Wall");
         go.transform.position = new Vector3(x, centerY, 0f);
         BoxCollider2D wall = go.AddComponent<BoxCollider2D>();
         wall.size = new Vector2(1f, 24f);
+        return go;
     }
 
     // Sky, clouds, mountain range, treeline and a soft vignette.
@@ -2092,6 +2108,108 @@ public static class PrototypeBuilder
         return prefab.GetComponent<EnemyBullet>();
     }
 
+    // Top-centre boss health bar, hidden until the boss wakes up.
+    static GameObject BuildBossBar(Shared shared, Transform parent, out Image fill)
+    {
+        GameObject root = new GameObject("BossBar", typeof(RectTransform));
+        root.transform.SetParent(parent, false);
+        RectTransform rect = (RectTransform)root.transform;
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = new Vector2(0f, -92f);
+        rect.sizeDelta = new Vector2(760f, 64f);
+
+        GameObject nameGo = new GameObject("Name", typeof(RectTransform), typeof(Text), typeof(Shadow));
+        nameGo.transform.SetParent(root.transform, false);
+        RectTransform nameRect = (RectTransform)nameGo.transform;
+        nameRect.anchorMin = new Vector2(0.5f, 1f);
+        nameRect.anchorMax = new Vector2(0.5f, 1f);
+        nameRect.pivot = new Vector2(0.5f, 1f);
+        nameRect.anchoredPosition = new Vector2(0f, -2f);
+        nameRect.sizeDelta = new Vector2(760f, 30f);
+        Text nameText = nameGo.GetComponent<Text>();
+        nameText.font = shared.cjkFont;
+        nameText.text = "丛林重炮";
+        nameText.fontSize = 28;
+        nameText.fontStyle = FontStyle.Bold;
+        nameText.alignment = TextAnchor.MiddleCenter;
+        nameText.color = new Color(1f, 0.93f, 0.75f);
+        nameText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        nameText.verticalOverflow = VerticalWrapMode.Overflow;
+        nameText.raycastTarget = false;
+        Shadow nameShadow = nameGo.GetComponent<Shadow>();
+        nameShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        nameShadow.effectDistance = new Vector2(2f, -2f);
+
+        GameObject bgGo = new GameObject("Bg", typeof(RectTransform), typeof(Image));
+        bgGo.transform.SetParent(root.transform, false);
+        RectTransform bgRect = (RectTransform)bgGo.transform;
+        bgRect.anchorMin = new Vector2(0.5f, 1f);
+        bgRect.anchorMax = new Vector2(0.5f, 1f);
+        bgRect.pivot = new Vector2(0.5f, 1f);
+        bgRect.anchoredPosition = new Vector2(0f, -36f);
+        bgRect.sizeDelta = new Vector2(720f, 24f);
+        Image bgImage = bgGo.GetComponent<Image>();
+        bgImage.sprite = shared.uiButton;
+        bgImage.color = new Color(0.04f, 0.05f, 0.08f, 0.88f);
+        bgImage.raycastTarget = false;
+
+        GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+        fillGo.transform.SetParent(bgGo.transform, false);
+        RectTransform fillRect = (RectTransform)fillGo.transform;
+        fillRect.anchorMin = Vector2.zero;
+        fillRect.anchorMax = Vector2.one;
+        fillRect.offsetMin = new Vector2(4f, 4f);
+        fillRect.offsetMax = new Vector2(-4f, -4f);
+        fill = fillGo.GetComponent<Image>();
+        fill.sprite = shared.uiButton;
+        fill.color = new Color(0.92f, 0.25f, 0.18f, 1f);
+        fill.type = Image.Type.Filled;
+        fill.fillMethod = Image.FillMethod.Horizontal;
+        fill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        fill.fillAmount = 1f;
+        fill.raycastTarget = false;
+
+        root.SetActive(false);
+        return root;
+    }
+
+    static void CreateBoss(Shared shared, GameObject goal, GameObject gate, GameObject arenaWall,
+        GameObject healthBarRoot, Image healthFill)
+    {
+        Sprite[] frames = PixelArt.BossFrames();
+        GameObject go = new GameObject("Boss");
+        go.transform.position = new Vector3(176f, 2.5625f, 0f);
+        go.transform.localScale = new Vector3(1.25f, 1.25f, 1f);
+
+        SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = frames[0];
+        renderer.sortingOrder = 9;
+
+        BoxCollider2D collider = go.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(2.4f, 1.8f);
+        collider.offset = new Vector2(0f, -0.35f);
+
+        GameObject muzzle = new GameObject("Muzzle");
+        muzzle.transform.SetParent(go.transform, false);
+        muzzle.transform.localPosition = new Vector3(1.35f, 0.1f, 0f);
+
+        Boss boss = go.AddComponent<Boss>();
+        boss.maxHealth = 60;
+        boss.bulletPrefab = shared.enemyBulletPrefab;
+        boss.muzzle = muzzle.transform;
+        boss.idleSprite = frames[0];
+        boss.fireSprite = frames[1];
+        boss.deathBurst = shared.deathBurstPrefab;
+        boss.goal = goal;
+        boss.gate = gate;
+        boss.arenaWall = arenaWall;
+        boss.healthBarRoot = healthBarRoot;
+        boss.healthFill = healthFill;
+        boss.activationX = 166f;
+    }
+
     // Small dust puff used when the player lands.
     static SpriteBurst CreateLandDustPrefab()
     {
@@ -2129,6 +2247,42 @@ public static class PrototypeBuilder
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
         UnityEngine.Object.DestroyImmediate(go);
         return prefab.GetComponent<SpriteBurst>();
+    }
+
+    // Read-only diagnostic: verify the stage-1 boss, arena and goal wiring.
+    public static void InspectBossBatch()
+    {
+        try
+        {
+            EditorSceneManager.OpenScene(Stage1Path);
+            Boss boss = UnityEngine.Object.FindObjectOfType<Boss>(true);
+            Debug.Log("[Boss] found=" + (boss != null));
+            if (boss != null)
+            {
+                SpriteRenderer sr = boss.GetComponent<SpriteRenderer>();
+                Debug.Log("[Boss] health=" + boss.maxHealth
+                    + " activationX=" + boss.activationX
+                    + " sprite=" + (sr != null && sr.sprite != null ? sr.sprite.name : "NULL")
+                    + " pos=" + boss.transform.position
+                    + " scale=" + boss.transform.localScale);
+                Debug.Log("[Boss] goal=" + (boss.goal != null)
+                    + " goalActive=" + (boss.goal != null && boss.goal.activeSelf)
+                    + " gate=" + (boss.gate != null)
+                    + " arenaWallActive=" + (boss.arenaWall != null && boss.arenaWall.activeSelf)
+                    + " bar=" + (boss.healthBarRoot != null)
+                    + " barActive=" + (boss.healthBarRoot != null && boss.healthBarRoot.activeSelf));
+            }
+
+            int enemies = 0;
+            foreach (Enemy enemy in UnityEngine.Object.FindObjectsOfType<Enemy>(true)) enemies++;
+            Debug.Log("[Boss] enemies=" + enemies);
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[Boss] inspect failed: " + e);
+            EditorApplication.Exit(1);
+        }
     }
 
     // Read-only diagnostic: count the HD ground decorations placed in stage 1.

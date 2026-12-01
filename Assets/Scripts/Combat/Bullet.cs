@@ -44,11 +44,18 @@ public class Bullet : MonoBehaviour
         {
             enemy.TakeDamage(damage);
             Release();
+            return;
         }
-        else if (other.CompareTag("Ground"))
+
+        Boss boss = other.GetComponent<Boss>();
+        if (boss != null)
         {
+            boss.TakeDamage(damage);
             Release();
+            return;
         }
+
+        if (other.CompareTag("Ground")) Release();
     }
 
     void Release()

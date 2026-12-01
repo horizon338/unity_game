@@ -407,6 +407,144 @@ public static class PixelArt
         return Import("muzzle_flash", FromMapRows(rows, palette), false, Ppu);
     }
 
+    // ------------------------------------------------------------------ boss
+
+    // Jungle cannon boss: idle frame and a firing frame with a muzzle flash.
+    public static Sprite[] BossFrames()
+    {
+        return new[]
+        {
+            FromTexture("boss_idle", BuildBoss(false)),
+            FromTexture("boss_fire", BuildBoss(true))
+        };
+    }
+
+    static Texture2D BuildBoss(bool firing)
+    {
+        int w = 48;
+        int h = 40;
+        Texture2D t = NewTex(w, h);
+
+        Color k = Hex("#14100C");
+        Color m = Hex("#2E3330");
+        Color M = Hex("#5A625C");
+        Color L = Hex("#9AA49C");
+        Color g = Hex("#2C4426");
+        Color G = Hex("#3F6034");
+        Color H = Hex("#5E8546");
+        Color red = Hex("#D23A2C");
+        Color redHi = Hex("#FF6A4A");
+        Color yellow = Hex("#FFC21A");
+        Color white = Hex("#FFF6D8");
+        Color moss = Hex("#4C8A33");
+
+        // Tracks / base.
+        for (int y = 0; y <= 7; y++)
+        {
+            for (int x = 3; x <= 44; x++)
+            {
+                Color c = M;
+                if (y == 7) c = L;
+                else if (y <= 1) c = m;
+                if (x == 3 || x == 44) c = m;
+                t.SetPixel(x, y, c);
+            }
+        }
+        for (int x = 5; x <= 42; x += 4)
+            for (int y = 1; y <= 6; y++) t.SetPixel(x, y, m);
+        for (int x = 8; x <= 40; x += 8) t.SetPixel(x, 6, L);
+
+        // Armoured body.
+        for (int y = 8; y <= 30; y++)
+        {
+            int half = y <= 12 ? 17 : (y <= 26 ? 15 : 15 - (y - 26));
+            for (int x = 24 - half; x <= 24 + half; x++)
+            {
+                Color c = G;
+                if (y <= 10) c = g;
+                if (y >= 27) c = H;
+                if (x == 24 - half || x == 24 + half) c = g;
+                if (y == 12 || y == 18 || y == 24) c = g;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Hatch.
+        for (int y = 13; y <= 17; y++)
+            for (int x = 12; x <= 20; x++)
+                t.SetPixel(x, y, (y == 13 || y == 17 || x == 12 || x == 20) ? g : M);
+
+        // Rivets.
+        for (int x = 10; x <= 38; x += 7)
+        {
+            t.SetPixel(x, 14, L);
+            t.SetPixel(x, 22, L);
+        }
+
+        // Moss.
+        for (int i = 0; i < 10; i++) t.SetPixel(10 + i, 29 - (i % 2), moss);
+        for (int i = 0; i < 6; i++) t.SetPixel(4 + i, 8, moss);
+
+        // Cannon.
+        for (int y = 17; y <= 22; y++)
+        {
+            for (int x = 30; x <= 46; x++)
+            {
+                Color c = M;
+                if (y == 17) c = L;
+                else if (y == 22) c = m;
+                if (x >= 44) c = x == 46 ? k : m;
+                t.SetPixel(x, y, c);
+            }
+        }
+        for (int y = 16; y <= 23; y++)
+        {
+            t.SetPixel(44, y, L);
+            t.SetPixel(45, y, k);
+        }
+
+        // Sensor eye.
+        for (int y = 24; y <= 27; y++)
+            for (int x = 30; x <= 35; x++) t.SetPixel(x, y, k);
+        for (int y = 25; y <= 26; y++)
+            for (int x = 31; x <= 34; x++) t.SetPixel(x, y, red);
+        t.SetPixel(32, 26, redHi);
+        t.SetPixel(33, 25, redHi);
+
+        // Outline the silhouette.
+        Color[] px = t.GetPixels();
+        bool[] filled = new bool[w * h];
+        for (int i = 0; i < px.Length; i++) filled[i] = px[i].a > 0f;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int idx = y * w + x;
+                if (!filled[idx]) continue;
+                bool edge = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+                if (!edge) edge = !filled[idx - w] || !filled[idx + w] || !filled[idx - 1] || !filled[idx + 1];
+                if (edge) t.SetPixel(x, y, k);
+            }
+        }
+
+        if (firing)
+        {
+            t.SetPixel(45, 19, yellow);
+            t.SetPixel(46, 19, white);
+            t.SetPixel(47, 19, white);
+            t.SetPixel(46, 18, yellow);
+            t.SetPixel(46, 20, yellow);
+            t.SetPixel(45, 18, yellow);
+            t.SetPixel(45, 20, yellow);
+            t.SetPixel(47, 18, yellow);
+            t.SetPixel(47, 20, yellow);
+            t.SetPixel(33, 25, white);
+            t.SetPixel(32, 26, white);
+        }
+
+        return t;
+    }
+
     // ------------------------------------------------------------------ terrain
 
     public static Sprite[] GroundTops()
