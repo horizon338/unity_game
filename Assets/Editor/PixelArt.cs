@@ -344,6 +344,183 @@ public static class PixelArt
         };
     }
 
+    // ------------------------------------------------------------------ special enemies
+
+    // Frontal shield carried by the snow stage's shielded soldiers.
+    public static Sprite ShieldSprite()
+    {
+        int w = 10;
+        int h = 18;
+        Texture2D t = NewTex(w, h);
+
+        Color k = Hex("#23282E");
+        Color metal = Hex("#7C848C");
+        Color light = Hex("#C2CBD2");
+        Color dark = Hex("#4A5158");
+        Color blue = Hex("#5DA8E8");
+        Color blueHi = Hex("#BFE9FF");
+
+        int[] half = { 1, 2, 3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 3, 2 };
+
+        for (int y = 0; y < h; y++)
+        {
+            int hw = half[y];
+            for (int x = -hw; x <= hw; x++)
+            {
+                Color c = metal;
+                if (x == -hw) c = light;
+                else if (x == hw) c = dark;
+                if (x == 0) c = light;
+                t.SetPixel(5 + x, y, c);
+            }
+        }
+
+        t.SetPixel(5, 10, blue);
+        t.SetPixel(4, 9, blue);
+        t.SetPixel(6, 9, blue);
+        t.SetPixel(5, 8, blue);
+        t.SetPixel(5, 11, blueHi);
+        t.SetPixel(4, 10, blueHi);
+
+        for (int y = 0; y < h; y++)
+        {
+            int hw = half[y];
+            t.SetPixel(5 - hw, y, k);
+            t.SetPixel(5 + hw, y, k);
+        }
+        for (int x = 3; x <= 7; x++) t.SetPixel(x, 17, k);
+        for (int x = 4; x <= 6; x++) t.SetPixel(x, 0, k);
+
+        return Import("shield", t, true, Ppu);
+    }
+
+    // Desert flying trooper: jetpack soldier with a two-frame flame flicker.
+    public static Sprite[] FlyingEnemyFrames()
+    {
+        return new[]
+        {
+            FromTexture("flyer_a", BuildFlyer(true)),
+            FromTexture("flyer_b", BuildFlyer(false))
+        };
+    }
+
+    static Texture2D BuildFlyer(bool longFlame)
+    {
+        int w = 20;
+        int h = 22;
+        Texture2D t = NewTex(w, h);
+
+        Color k = Hex("#171208");
+        Color u = Hex("#9A8354");
+        Color U = Hex("#6F5C38");
+        Color uDark = Hex("#4A3D26");
+        Color skin = Hex("#E3AE78");
+        Color metal = Hex("#5A625C");
+        Color metalL = Hex("#9AA49C");
+        Color metalD = Hex("#2E3330");
+        Color flameO = Hex("#FF6A2A");
+        Color flameY = Hex("#FFC21A");
+        Color flameW = Hex("#FFF6D8");
+        Color goggle = Hex("#7FD0FF");
+
+        // Jetpack.
+        for (int y = 7; y <= 15; y++)
+        {
+            for (int x = 3; x <= 6; x++)
+            {
+                Color c = metal;
+                if (x == 3) c = metalL;
+                if (x == 6) c = metalD;
+                if (y == 15) c = metalL;
+                t.SetPixel(x, y, c);
+            }
+        }
+        for (int y = 9; y <= 13; y += 2)
+        {
+            t.SetPixel(6, y, uDark);
+            t.SetPixel(7, y, uDark);
+        }
+
+        // Body.
+        for (int y = 5; y <= 16; y++)
+        {
+            for (int x = 7; x <= 15; x++)
+            {
+                Color c = u;
+                if (x == 7) c = U;
+                if (y == 7) c = uDark;
+                if (y >= 15) c = U;
+                t.SetPixel(x, y, c);
+            }
+        }
+        for (int x = 13; x <= 17; x++) t.SetPixel(x, 12, u);
+        for (int x = 13; x <= 17; x++) t.SetPixel(x, 11, U);
+
+        // Legs and boots.
+        for (int y = 1; y <= 4; y++)
+        {
+            for (int x = 8; x <= 10; x++) t.SetPixel(x, y, U);
+            for (int x = 12; x <= 14; x++) t.SetPixel(x, y, U);
+        }
+        for (int x = 8; x <= 10; x++) t.SetPixel(x, 1, k);
+        for (int x = 12; x <= 14; x++) t.SetPixel(x, 1, k);
+
+        // Head and goggles.
+        for (int y = 16; y <= 20; y++)
+        {
+            for (int x = 8; x <= 14; x++)
+            {
+                Color c = skin;
+                if (y >= 19) c = U;
+                t.SetPixel(x, y, c);
+            }
+        }
+        for (int x = 11; x <= 14; x++) t.SetPixel(x, 18, goggle);
+        t.SetPixel(12, 18, Hex("#D8F4FF"));
+
+        // Gun.
+        for (int y = 10; y <= 12; y++)
+        {
+            for (int x = 15; x <= 19; x++)
+            {
+                Color c = metal;
+                if (y == 12) c = metalL;
+                if (y == 10) c = metalD;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Outline the silhouette (flames are added afterwards so they stay bright).
+        Color[] px = t.GetPixels();
+        bool[] filled = new bool[w * h];
+        for (int i = 0; i < px.Length; i++) filled[i] = px[i].a > 0f;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int idx = y * w + x;
+                if (!filled[idx]) continue;
+                bool edge = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+                if (!edge) edge = !filled[idx - w] || !filled[idx + w] || !filled[idx - 1] || !filled[idx + 1];
+                if (edge) t.SetPixel(x, y, k);
+            }
+        }
+
+        int flameTop = longFlame ? 6 : 5;
+        for (int y = 2; y <= flameTop; y++)
+        {
+            for (int x = 3; x <= 6; x++)
+            {
+                Color c = flameO;
+                if (x == 4 || x == 5) c = flameY;
+                if (y <= 3 && (x == 4 || x == 5)) c = flameW;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        return t;
+    }
+
     public static Sprite BulletSprite()
     {
         string[] rows =

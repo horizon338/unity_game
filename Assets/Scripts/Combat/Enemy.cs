@@ -19,13 +19,19 @@ public class Enemy : MonoBehaviour
     [Header("Death")]
     public SpriteBurst deathBurst;
 
+    [Header("Shield")]
+    public bool shielded;
+    public SpriteRenderer shieldRenderer;
+
     int health;
     float originX;
     int direction = 1;
+    int facing = 1;
     float nextFireTime;
     float fullBarScale;
     float fullBarWidth;
     float flashTimer;
+    float shieldFlashTimer;
     CharacterAnimator animator;
     SpriteRenderer spriteRenderer;
 
@@ -56,6 +62,12 @@ public class Enemy : MonoBehaviour
             if (flashTimer <= 0f && spriteRenderer != null) spriteRenderer.color = Color.white;
         }
 
+        if (shieldFlashTimer > 0f)
+        {
+            shieldFlashTimer -= Time.deltaTime;
+            if (shieldFlashTimer <= 0f && shieldRenderer != null) shieldRenderer.color = Color.white;
+        }
+
         PlayerController player = PlayerController.Instance;
         bool aiming = player != null
             && Vector2.Distance(transform.position, player.transform.position) <= fireRange;
@@ -71,6 +83,13 @@ public class Enemy : MonoBehaviour
             if (animator != null) animator.faceDirection = false;
             FaceMuzzle(direction);
         }
+
+        if (shieldRenderer != null)
+        {
+            Vector3 p = shieldRenderer.transform.localPosition;
+            p.x = Mathf.Abs(p.x) * facing;
+            shieldRenderer.transform.localPosition = p;
+        }
     }
 
     void Patrol()
@@ -79,12 +98,14 @@ public class Enemy : MonoBehaviour
         float offset = transform.position.x - originX;
         if (offset > patrolDistance) direction = -1;
         else if (offset < -patrolDistance) direction = 1;
+        facing = direction;
     }
 
     // While aiming the enemy stands still and turns to the player, so the shot comes from the gun tip.
     void Face(float targetX)
     {
         bool right = targetX >= transform.position.x;
+        facing = right ? 1 : -1;
         if (animator != null)
         {
             animator.faceDirection = true;
@@ -112,8 +133,17 @@ public class Enemy : MonoBehaviour
         bullet.Launch(aim);
     }
 
-    public void TakeDamage(int amount)
+    public void TakeDamage(int amount, Vector3 hitPosition)
     {
+        // A frontal, roughly horizontal hit is absorbed by the shield. Jump shots from above
+        // and shots from behind still connect.
+        if (shielded && BlocksFromFront(hitPosition))
+        {
+            shieldFlashTimer = 0.12f;
+            if (shieldRenderer != null) shieldRenderer.color = new Color(1f, 0.92f, 0.6f);
+            return;
+        }
+
         health -= amount;
 
         if (health > 0)
@@ -129,6 +159,14 @@ public class Enemy : MonoBehaviour
 
         RefreshBar();
         if (health <= 0) gameObject.SetActive(false);
+    }
+
+    bool BlocksFromFront(Vector3 hitPosition)
+    {
+        float dx = hitPosition.x - transform.position.x;
+        float dy = hitPosition.y - transform.position.y;
+        bool fromFront = facing > 0 ? dx > 0f : dx < 0f;
+        return fromFront && Mathf.Abs(dx) >= Mathf.Abs(dy);
     }
 
     // The fill is centred on its transform, so the position keeps the left edge fixed as width shrinks.

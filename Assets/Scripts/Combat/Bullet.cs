@@ -42,7 +42,7 @@ public class Bullet : MonoBehaviour
         Enemy enemy = other.GetComponent<Enemy>();
         if (enemy != null)
         {
-            enemy.TakeDamage(damage);
+            enemy.TakeDamage(damage, transform.position);
             Release();
             return;
         }
@@ -51,6 +51,14 @@ public class Bullet : MonoBehaviour
         if (boss != null)
         {
             boss.TakeDamage(damage);
+            Release();
+            return;
+        }
+
+        FlyingEnemy flyer = other.GetComponent<FlyingEnemy>();
+        if (flyer != null)
+        {
+            flyer.TakeDamage(damage);
             Release();
             return;
         }

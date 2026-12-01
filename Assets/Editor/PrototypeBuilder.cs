@@ -40,6 +40,8 @@ public static class PrototypeBuilder
         public EnemyBullet enemyBulletPrefab;
         public WeaponData weapon;
         public Sprite enemyBarSprite;
+        public Sprite shieldSprite;
+        public Sprite[] flyingEnemyFrames;
         public Sprite cloudSprite;
         public Sprite vignetteSprite;
         public Sprite goalFlagSprite;
@@ -92,6 +94,8 @@ public static class PrototypeBuilder
         public Vector2Int[] pits;
         public int[][] platforms;
         public Vector3[] enemies; // x, y, patrol distance in z
+        public int[] shieldSlots;
+        public Vector3[] flyers; // x, y, hover amplitude in z
 
         public float playerX;
         public float playerY;
@@ -228,6 +232,8 @@ public static class PrototypeBuilder
             enemyBulletPrefab = CreateEnemyBulletPrefab(PixelArt.EnemyBulletSprite()),
             weapon = CreateWeapon(),
             enemyBarSprite = PixelArt.SolidSprite("enemy_bar", Color.white),
+            shieldSprite = PixelArt.ShieldSprite(),
+            flyingEnemyFrames = PixelArt.FlyingEnemyFrames(),
             cloudSprite = PixelArt.CloudSprite(5001),
             vignetteSprite = PixelArt.VignetteSprite(),
             goalFlagSprite = PixelArt.GoalFlagSprite(),
@@ -411,6 +417,7 @@ public static class PrototypeBuilder
                 E(32f, 3.69f, 1.5f), E(70f, 3.69f, 1.5f), E(112f, 3.69f, 1.5f), E(148f, 3.69f, 1.5f),
                 E(182f, 3.69f, 1.5f)
             },
+            shieldSlots = new[] { 2, 5, 8, 11, 14 },
 
             playerX = 0f,
             playerY = 2f,
@@ -514,6 +521,14 @@ public static class PrototypeBuilder
                 E(144f, 5.69f, 1.5f), E(176f, 5.69f, 1.5f),
                 E(28f, 3.69f, 1.5f), E(52f, 3.69f, 1.5f), E(80f, 3.69f, 1.5f), E(108f, 3.69f, 1.5f),
                 E(132f, 3.69f, 1.5f), E(170f, 3.69f, 1.5f)
+            },
+            flyers = new[]
+            {
+                new Vector3(30f, 4.2f, 1.2f),
+                new Vector3(74f, 5.0f, 1.4f),
+                new Vector3(112f, 4.4f, 1.1f),
+                new Vector3(150f, 5.2f, 1.3f),
+                new Vector3(178f, 4.6f, 1.0f)
             },
 
             playerX = 0f,
@@ -900,11 +915,18 @@ public static class PrototypeBuilder
         controller.gun = gun;
         controller.muzzle = muzzle.transform;
 
-        foreach (Vector3 spawn in spec.enemies)
+        for (int i = 0; i < spec.enemies.Length; i++)
         {
+            Vector3 spawn = spec.enemies[i];
+            bool shielded = spec.shieldSlots != null && Array.IndexOf(spec.shieldSlots, i) >= 0;
             CreateEnemy(spec.enemyFrames, new Vector3(spawn.x, spawn.y, 0f), spawn.z,
                 shared.enemyBulletPrefab, shared.enemyBarSprite, shared.deathBurstPrefab,
-                spec.enemyFireInterval, spec.enemyFireRange, spec.enemyHealth);
+                spec.enemyFireInterval, spec.enemyFireRange, spec.enemyHealth, shielded, shared.shieldSprite);
+        }
+
+        if (spec.flyers != null)
+        {
+            foreach (Vector3 flyer in spec.flyers) CreateFlyingEnemy(shared, flyer);
         }
 
         CameraFollow2D follow = cam.gameObject.AddComponent<CameraFollow2D>();
@@ -1254,6 +1276,7 @@ public static class PrototypeBuilder
         "Assets/Scripts/Combat/Bullet.cs",
         "Assets/Scripts/Combat/Enemy.cs",
         "Assets/Scripts/Combat/EnemyBullet.cs",
+        "Assets/Scripts/Combat/FlyingEnemy.cs",
         "Assets/Scripts/Combat/Gun.cs",
         "Assets/Scripts/Combat/MuzzleFlash.cs",
         "Assets/Scripts/Combat/SpriteAnimator.cs",
@@ -1770,7 +1793,7 @@ public static class PrototypeBuilder
 
     static void CreateEnemy(Sprite[] frames, Vector3 position, float patrol,
         EnemyBullet bulletPrefab, Sprite barSprite, SpriteBurst deathBurst,
-        float fireInterval, float fireRange, int health)
+        float fireInterval, float fireRange, int health, bool shielded, Sprite shieldSprite)
     {
         GameObject go = new GameObject("Enemy");
         go.transform.position = position;
@@ -1799,6 +1822,18 @@ public static class PrototypeBuilder
         muzzle.transform.localPosition = new Vector3(0.4f, -0.02f, 0f);
         enemy.muzzle = muzzle.transform;
 
+        if (shielded && shieldSprite != null)
+        {
+            GameObject shieldGo = new GameObject("Shield");
+            shieldGo.transform.SetParent(go.transform, false);
+            shieldGo.transform.localPosition = new Vector3(0.55f, 0.05f, 0f);
+            SpriteRenderer shieldRenderer = shieldGo.AddComponent<SpriteRenderer>();
+            shieldRenderer.sprite = shieldSprite;
+            shieldRenderer.sortingOrder = 10;
+            enemy.shielded = true;
+            enemy.shieldRenderer = shieldRenderer;
+        }
+
         // Health bar above the head. The solid sprite is 0.5 units, hence the 2x scales.
         GameObject barBg = new GameObject("HealthBarBg");
         barBg.transform.SetParent(go.transform, false);
@@ -1821,6 +1856,33 @@ public static class PrototypeBuilder
     }
 
     // Static collider with no renderer: blocks the player at the ends of the level.
+    // Hovering desert trooper. The collider is a trigger so the player passes through it.
+    static void CreateFlyingEnemy(Shared shared, Vector3 spawn)
+    {
+        GameObject go = new GameObject("FlyingEnemy");
+        go.transform.position = new Vector3(spawn.x, spawn.y, 0f);
+        SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = shared.flyingEnemyFrames[0];
+        renderer.sortingOrder = 9;
+        Rigidbody2D body = go.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Kinematic;
+        BoxCollider2D collider = go.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(1.1f, 1.2f);
+        collider.isTrigger = true;
+
+        FlyingEnemy flyer = go.AddComponent<FlyingEnemy>();
+        flyer.maxHealth = 3;
+        flyer.bulletPrefab = shared.enemyBulletPrefab;
+        flyer.deathBurst = shared.deathBurstPrefab;
+        flyer.hoverAmplitude = spawn.z > 0f ? spawn.z : 1.2f;
+        flyer.SetFrames(shared.flyingEnemyFrames);
+
+        GameObject muzzle = new GameObject("Muzzle");
+        muzzle.transform.SetParent(go.transform, false);
+        muzzle.transform.localPosition = new Vector3(0.55f, 0f, 0f);
+        flyer.muzzle = muzzle.transform;
+    }
+
     static GameObject CreateInvisibleWall(float x, float centerY)
     {
         GameObject go = new GameObject("Wall");
