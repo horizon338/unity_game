@@ -114,6 +114,7 @@ public static class PrototypeBuilder
         public Sprite[] decoSmall;
         public Sprite[] decoBush;
         public Sprite decoRock;
+        public Sprite[] decoRocks;
         public Sprite decoPine;
         public int decoSeed;
         public float decoFromX;
@@ -336,9 +337,9 @@ public static class PrototypeBuilder
             nextScene = "Stage02",
             stageClearLabel = false,
 
-            decoSmall = PixelArt.TuftSprites(),
-            decoBush = PixelArt.BushSprites(),
-            decoRock = PixelArt.RockSprite(),
+            decoSmall = LoadGroundDecorSet("weed"),
+            decoBush = LoadGroundDecorSet("bush"),
+            decoRocks = LoadGroundDecorSet("stone"),
             decoSeed = 2024,
             decoFromX = -38f,
             decoToX = 194f
@@ -1277,6 +1278,61 @@ public static class PrototypeBuilder
         }
     }
 
+    // 2x pixel-density ground decorations: imported at 32 PPU so the world size matches the
+    // original 16 PPU art while keeping the finer pixel detail.
+    static Sprite LoadDecorSprite(string path)
+    {
+        TextureImporter importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (importer == null) throw new Exception("Decor sprite missing at " + path);
+
+        importer.textureType = TextureImporterType.Sprite;
+        importer.spriteImportMode = SpriteImportMode.Single;
+        importer.spritePixelsPerUnit = 32f;
+        importer.filterMode = FilterMode.Point;
+        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.mipmapEnabled = false;
+        importer.alphaIsTransparency = true;
+
+        TextureImporterSettings settings = new TextureImporterSettings();
+        importer.ReadTextureSettings(settings);
+        settings.spriteAlignment = (int)SpriteAlignment.Center;
+        importer.SetTextureSettings(settings);
+        importer.SaveAndReimport();
+
+        Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        if (sprite == null) throw new Exception("Decor sprite failed to import: " + path);
+        return sprite;
+    }
+
+    static Sprite[] LoadGroundDecorSet(string kind)
+    {
+        const string dir = "Assets/Art/GroundDecor";
+        switch (kind)
+        {
+            case "weed":
+                return new[]
+                {
+                    LoadDecorSprite(dir + "/weed_a_hd.png"),
+                    LoadDecorSprite(dir + "/weed_b_hd.png"),
+                    LoadDecorSprite(dir + "/weed_c_hd.png")
+                };
+            case "bush":
+                return new[]
+                {
+                    LoadDecorSprite(dir + "/bush_a_hd.png"),
+                    LoadDecorSprite(dir + "/bush_b_hd.png"),
+                    LoadDecorSprite(dir + "/bush_c_hd.png")
+                };
+            default:
+                return new[]
+                {
+                    LoadDecorSprite(dir + "/stone_a_hd.png"),
+                    LoadDecorSprite(dir + "/stone_b_hd.png"),
+                    LoadDecorSprite(dir + "/stone_c_hd.png")
+                };
+        }
+    }
+
     // UI sprites (menu buttons) live in Assets/Art/UI and use a smooth bilinear import.
     static Sprite LoadUiSprite(string path)
     {
@@ -1876,10 +1932,14 @@ public static class PrototypeBuilder
                     float scale = 0.9f + (float)rng.NextDouble() * 0.5f;
                     PlaceDecoration(root, sprite, new Vector3(x, 1f + sprite.bounds.extents.y * scale, 0f), 3, scale);
                 }
-                else if (roll < 92 && spec.decoRock != null)
+                else if (roll < 92)
                 {
-                    float scale = 0.8f + (float)rng.NextDouble() * 0.7f;
-                    PlaceDecoration(root, spec.decoRock, new Vector3(x, 1f + spec.decoRock.bounds.extents.y * scale, 0f), 2, scale);
+                    Sprite rock = PickRock(spec, rng);
+                    if (rock != null)
+                    {
+                        float scale = 0.8f + (float)rng.NextDouble() * 0.7f;
+                        PlaceDecoration(root, rock, new Vector3(x, 1f + rock.bounds.extents.y * scale, 0f), 2, scale);
+                    }
                 }
             }
             x += 1.4f + (float)rng.NextDouble() * 2.2f;
@@ -1899,6 +1959,13 @@ public static class PrototypeBuilder
                 px += 10f + (float)rng.NextDouble() * 10f;
             }
         }
+    }
+
+    static Sprite PickRock(LevelSpec spec, System.Random rng)
+    {
+        if (spec.decoRocks != null && spec.decoRocks.Length > 0)
+            return spec.decoRocks[rng.Next(spec.decoRocks.Length)];
+        return spec.decoRock;
     }
 
     static void PlaceDecoration(GameObject root, Sprite sprite, Vector3 position, int sortingOrder, float scale)
@@ -2062,6 +2129,34 @@ public static class PrototypeBuilder
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
         UnityEngine.Object.DestroyImmediate(go);
         return prefab.GetComponent<SpriteBurst>();
+    }
+
+    // Read-only diagnostic: count the HD ground decorations placed in stage 1.
+    public static void InspectDecorBatch()
+    {
+        try
+        {
+            EditorSceneManager.OpenScene(Stage1Path);
+            var counts = new Dictionary<string, int>();
+            foreach (SpriteRenderer sr in UnityEngine.Object.FindObjectsOfType<SpriteRenderer>())
+            {
+                if (sr.sprite == null) continue;
+                string n = sr.sprite.name;
+                if (n.StartsWith("weed_") || n.StartsWith("bush_") || n.StartsWith("stone_"))
+                {
+                    counts.TryGetValue(n, out int c);
+                    counts[n] = c + 1;
+                }
+            }
+            foreach (KeyValuePair<string, int> kv in counts)
+                Debug.Log("[Decor] " + kv.Key + " x" + kv.Value);
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[Decor] inspect failed: " + e);
+            EditorApplication.Exit(1);
+        }
     }
 
     // Read-only diagnostic: report the menu button sprites and label styling.
