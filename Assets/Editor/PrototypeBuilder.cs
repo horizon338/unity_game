@@ -41,7 +41,9 @@ public static class PrototypeBuilder
         public WeaponData weapon;
         public Sprite enemyBarSprite;
         public Sprite shieldSprite;
+        public SpriteBurst shieldBreakBurstPrefab;
         public Sprite[] flyingEnemyFrames;
+        public Sprite turretSprite;
         public Sprite cloudSprite;
         public Sprite vignetteSprite;
         public Sprite goalFlagSprite;
@@ -96,6 +98,7 @@ public static class PrototypeBuilder
         public Vector3[] enemies; // x, y, patrol distance in z
         public int[] shieldSlots;
         public Vector3[] flyers; // x, y, hover amplitude in z
+        public Vector3[] turrets; // x, y; stationary emplacements
 
         public float playerX;
         public float playerY;
@@ -233,7 +236,9 @@ public static class PrototypeBuilder
             weapon = CreateWeapon(),
             enemyBarSprite = PixelArt.SolidSprite("enemy_bar", Color.white),
             shieldSprite = PixelArt.ShieldSprite(),
+            shieldBreakBurstPrefab = CreateShieldBreakPrefab(),
             flyingEnemyFrames = PixelArt.FlyingEnemyFrames(),
+            turretSprite = PixelArt.TurretSprite(),
             cloudSprite = PixelArt.CloudSprite(5001),
             vignetteSprite = PixelArt.VignetteSprite(),
             goalFlagSprite = PixelArt.GoalFlagSprite(),
@@ -322,6 +327,11 @@ public static class PrototypeBuilder
                 E(152f, 1.69f, 2f),
                 E(10f, 4.69f, 1.5f), E(66f, 4.69f, 1.5f), E(102f, 4.69f, 1.5f), E(138f, 4.69f, 1.5f),
                 E(44f, 3.69f, 1.5f), E(86f, 3.69f, 1.5f), E(134f, 3.69f, 1.5f)
+            },
+            turrets = new[]
+            {
+                new Vector3(34f, 1.69f, 0f),
+                new Vector3(82f, 1.69f, 0f)
             },
 
             playerX = 0f,
@@ -418,6 +428,11 @@ public static class PrototypeBuilder
                 E(182f, 3.69f, 1.5f)
             },
             shieldSlots = new[] { 2, 5, 8, 11, 14 },
+            turrets = new[]
+            {
+                new Vector3(86f, 1.69f, 0f),
+                new Vector3(142f, 1.69f, 0f)
+            },
 
             playerX = 0f,
             playerY = 2f,
@@ -530,6 +545,11 @@ public static class PrototypeBuilder
                 new Vector3(150f, 5.2f, 1.3f),
                 new Vector3(178f, 4.6f, 1.0f)
             },
+            turrets = new[]
+            {
+                new Vector3(48f, 1.69f, 0f),
+                new Vector3(122f, 1.69f, 0f)
+            },
 
             playerX = 0f,
             playerY = 2f,
@@ -637,6 +657,11 @@ public static class PrototypeBuilder
                 E(114f, 5.69f, 1.5f), E(140f, 5.69f, 1.5f), E(164f, 5.69f, 1.5f),
                 E(24f, 3.69f, 1.5f), E(50f, 3.69f, 1.5f), E(76f, 3.69f, 1.5f), E(100f, 3.69f, 1.5f),
                 E(126f, 3.69f, 1.5f), E(152f, 3.69f, 1.5f), E(182f, 3.69f, 1.5f)
+            },
+            turrets = new[]
+            {
+                new Vector3(46f, 1.69f, 0f),
+                new Vector3(96f, 1.69f, 0f)
             },
 
             playerX = 0f,
@@ -748,6 +773,11 @@ public static class PrototypeBuilder
                 E(148f, 5.69f, 1.5f),
                 E(24f, 3.69f, 1.5f), E(48f, 3.69f, 1.5f), E(70f, 3.69f, 1.5f), E(90f, 3.69f, 1.5f),
                 E(114f, 3.69f, 1.5f), E(136f, 3.69f, 1.5f), E(160f, 3.69f, 1.5f)
+            },
+            turrets = new[]
+            {
+                new Vector3(66f, 1.69f, 0f),
+                new Vector3(132f, 1.69f, 0f)
             },
 
             playerX = 0f,
@@ -921,12 +951,19 @@ public static class PrototypeBuilder
             bool shielded = spec.shieldSlots != null && Array.IndexOf(spec.shieldSlots, i) >= 0;
             CreateEnemy(spec.enemyFrames, new Vector3(spawn.x, spawn.y, 0f), spawn.z,
                 shared.enemyBulletPrefab, shared.enemyBarSprite, shared.deathBurstPrefab,
-                spec.enemyFireInterval, spec.enemyFireRange, spec.enemyHealth, shielded, shared.shieldSprite);
+                spec.enemyFireInterval, spec.enemyFireRange, spec.enemyHealth, shielded, shared.shieldSprite,
+                shared.shieldBreakBurstPrefab);
         }
 
         if (spec.flyers != null)
         {
             foreach (Vector3 flyer in spec.flyers) CreateFlyingEnemy(shared, flyer);
+        }
+
+        if (spec.turrets != null)
+        {
+            foreach (Vector3 turret in spec.turrets)
+                CreateTurret(shared, turret, spec.enemyFireInterval + 0.3f);
         }
 
         CameraFollow2D follow = cam.gameObject.AddComponent<CameraFollow2D>();
@@ -1121,6 +1158,29 @@ public static class PrototypeBuilder
         healthBar.player = controller;
         healthBar.fill = healthFillImage;
 
+        // Run score, top-left under the health bar.
+        GameObject scoreGo = new GameObject("Score", typeof(RectTransform), typeof(Text), typeof(ScoreUI), typeof(Shadow));
+        scoreGo.transform.SetParent(safeGo.transform, false);
+        RectTransform scoreRect = (RectTransform)scoreGo.transform;
+        scoreRect.anchorMin = new Vector2(0f, 1f);
+        scoreRect.anchorMax = new Vector2(0f, 1f);
+        scoreRect.pivot = new Vector2(0f, 1f);
+        scoreRect.anchoredPosition = new Vector2(24f, -142f);
+        scoreRect.sizeDelta = new Vector2(620f, 52f);
+        Text scoreText = scoreGo.GetComponent<Text>();
+        scoreText.font = font;
+        scoreText.text = "SCORE  000000";
+        scoreText.fontSize = 34;
+        scoreText.fontStyle = FontStyle.Bold;
+        scoreText.alignment = TextAnchor.MiddleLeft;
+        scoreText.color = new Color(1f, 0.84f, 0.30f);
+        scoreText.raycastTarget = false;
+        Shadow scoreShadow = scoreGo.GetComponent<Shadow>();
+        scoreShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        scoreShadow.effectDistance = new Vector2(2f, -2f);
+        ScoreUI scoreUi = scoreGo.GetComponent<ScoreUI>();
+        scoreUi.label = scoreText;
+
         GameObject stickGo = new GameObject("Stick", typeof(RectTransform), typeof(Image), typeof(OnScreenStick), typeof(DpSize));
         stickGo.transform.SetParent(safeGo.transform, false);
         RectTransform stickRect = (RectTransform)stickGo.transform;
@@ -1232,10 +1292,55 @@ public static class PrototypeBuilder
         goal.nextScene = spec.nextScene;
         if (string.IsNullOrEmpty(spec.nextScene) && spec.stageClearLabel)
         {
-            goal.clearMessage = CreateClearLabel(uiParent, shared.font);
+            Transform canvas = uiParent.parent != null ? uiParent.parent : uiParent;
+            goal.clearMessage = CreateSettlementPanel(canvas, shared);
         }
 
         return go;
+    }
+
+    // Final-stage settlement: dim the run, show the accumulated score, and offer replay/home.
+    static GameObject CreateSettlementPanel(Transform parent, Shared shared)
+    {
+        GameObject panel = new GameObject("Settlement", typeof(RectTransform), typeof(Image), typeof(SettlementUI));
+        panel.transform.SetParent(parent, false);
+        StretchFull((RectTransform)panel.transform);
+        Image dim = panel.GetComponent<Image>();
+        dim.color = new Color(0.02f, 0.03f, 0.05f, 0.82f);
+        dim.raycastTarget = true;
+
+        GameObject card = new GameObject("Card", typeof(RectTransform), typeof(Image));
+        card.transform.SetParent(panel.transform, false);
+        RectTransform cardRect = (RectTransform)card.transform;
+        cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRect.pivot = new Vector2(0.5f, 0.5f);
+        cardRect.anchoredPosition = Vector2.zero;
+        cardRect.sizeDelta = new Vector2(760f, 560f);
+        Image cardImage = card.GetComponent<Image>();
+        cardImage.sprite = shared.menuPanel;
+        cardImage.color = Color.white;
+        cardImage.raycastTarget = false;
+
+        CreateMenuText(card.transform, shared.font, "RUN COMPLETE", 52,
+            new Color(1f, 0.88f, 0.55f), new Vector2(0f, 185f), new Vector2(650f, 80f), true);
+        CreateMenuText(card.transform, shared.cjkFont, "累计得分", 28,
+            new Color(1f, 0.95f, 0.82f, 0.9f), new Vector2(0f, 105f), new Vector2(500f, 40f));
+        Text scoreText = CreateMenuText(card.transform, shared.font, "000000", 64,
+            new Color(1f, 0.84f, 0.30f), new Vector2(0f, 38f), new Vector2(600f, 80f), true);
+
+        Button replayButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonGreen, "再玩一次",
+            new Vector2(0f, -80f), new Vector2(420f, 100f), Color.white);
+        Button homeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonOrange, "返回主页",
+            new Vector2(0f, -200f), new Vector2(420f, 100f), Color.white);
+
+        SettlementUI settlement = panel.GetComponent<SettlementUI>();
+        settlement.scoreText = scoreText;
+        settlement.replayButton = replayButton;
+        settlement.homeButton = homeButton;
+
+        panel.SetActive(false);
+        return panel;
     }
 
     // Hidden overlay shown by the final stage's goal.
@@ -1281,6 +1386,7 @@ public static class PrototypeBuilder
         "Assets/Scripts/Combat/MuzzleFlash.cs",
         "Assets/Scripts/Combat/SpriteAnimator.cs",
         "Assets/Scripts/Combat/SpriteBurst.cs",
+        "Assets/Scripts/Combat/Turret.cs",
         "Assets/Scripts/Player/CharacterAnimator.cs",
         "Assets/Scripts/Player/PlayerController.cs",
         "Assets/Scripts/UI/DpSize.cs",
@@ -1291,6 +1397,8 @@ public static class PrototypeBuilder
         "Assets/Scripts/UI/OnScreenStick.cs",
         "Assets/Scripts/UI/PauseMenuUI.cs",
         "Assets/Scripts/UI/PlayerHealthBar.cs",
+        "Assets/Scripts/UI/ScoreUI.cs",
+        "Assets/Scripts/UI/SettlementUI.cs",
         "Assets/Scripts/UI/SafeAreaFitter.cs",
         "Assets/Scripts/World/ParallaxLayer.cs",
         "Assets/Scripts/World/Snowfall.cs"
@@ -1793,7 +1901,8 @@ public static class PrototypeBuilder
 
     static void CreateEnemy(Sprite[] frames, Vector3 position, float patrol,
         EnemyBullet bulletPrefab, Sprite barSprite, SpriteBurst deathBurst,
-        float fireInterval, float fireRange, int health, bool shielded, Sprite shieldSprite)
+        float fireInterval, float fireRange, int health, bool shielded, Sprite shieldSprite,
+        SpriteBurst shieldBreakBurst)
     {
         GameObject go = new GameObject("Enemy");
         go.transform.position = position;
@@ -1832,6 +1941,7 @@ public static class PrototypeBuilder
             shieldRenderer.sortingOrder = 10;
             enemy.shielded = true;
             enemy.shieldRenderer = shieldRenderer;
+            enemy.shieldBreakBurst = shieldBreakBurst;
         }
 
         // Health bar above the head. The solid sprite is 0.5 units, hence the 2x scales.
@@ -1881,6 +1991,82 @@ public static class PrototypeBuilder
         muzzle.transform.SetParent(go.transform, false);
         muzzle.transform.localPosition = new Vector3(0.55f, 0f, 0f);
         flyer.muzzle = muzzle.transform;
+
+        // Health bar above the jetpack trooper, matching the ground enemies' read.
+        GameObject barBg = new GameObject("HealthBarBg");
+        barBg.transform.SetParent(go.transform, false);
+        barBg.transform.localPosition = new Vector3(0f, 0.92f, 0f);
+        barBg.transform.localScale = new Vector3(1.96f, 0.26f, 1f);
+        SpriteRenderer barBgRenderer = barBg.AddComponent<SpriteRenderer>();
+        barBgRenderer.sprite = shared.enemyBarSprite;
+        barBgRenderer.color = new Color(0.05f, 0.04f, 0.06f, 0.75f);
+        barBgRenderer.sortingOrder = 12;
+
+        GameObject barFill = new GameObject("HealthBarFill");
+        barFill.transform.SetParent(go.transform, false);
+        barFill.transform.localPosition = new Vector3(0f, 0.92f, 0f);
+        barFill.transform.localScale = new Vector3(1.8f, 0.18f, 1f);
+        SpriteRenderer barFillRenderer = barFill.AddComponent<SpriteRenderer>();
+        barFillRenderer.sprite = shared.enemyBarSprite;
+        barFillRenderer.color = new Color(0.93f, 0.30f, 0.22f, 1f);
+        barFillRenderer.sortingOrder = 13;
+        flyer.healthFill = barFill.transform;
+    }
+
+    static void CreateTurret(Shared shared, Vector3 spawn, float fireInterval)
+    {
+        GameObject go = new GameObject("Turret");
+        go.transform.position = new Vector3(spawn.x, spawn.y, 0f);
+        SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = shared.turretSprite;
+        renderer.sortingOrder = 9;
+
+        Rigidbody2D body = go.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Kinematic;
+        BoxCollider2D collider = go.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(1.2f, 1.3f);
+
+        Turret turret = go.AddComponent<Turret>();
+        turret.maxHealth = 8;
+        turret.bulletPrefab = shared.enemyBulletPrefab;
+        turret.deathBurst = shared.deathBurstPrefab;
+        turret.fireInterval = fireInterval;
+        turret.fireRange = 12f;
+
+        GameObject muzzle = new GameObject("Muzzle");
+        muzzle.transform.SetParent(go.transform, false);
+        muzzle.transform.localPosition = new Vector3(0.72f, 0f, 0f);
+        turret.muzzle = muzzle.transform;
+
+        GameObject flashGo = new GameObject("MuzzleFlash");
+        flashGo.transform.SetParent(muzzle.transform, false);
+        flashGo.transform.localPosition = Vector3.zero;
+        SpriteRenderer flashRenderer = flashGo.AddComponent<SpriteRenderer>();
+        flashRenderer.sprite = shared.muzzleFlashSprite;
+        flashRenderer.sortingOrder = 12;
+        flashRenderer.enabled = false;
+        MuzzleFlash flash = flashGo.AddComponent<MuzzleFlash>();
+        flash.flash = flashRenderer;
+        turret.muzzleFlash = flash;
+
+        GameObject barBg = new GameObject("HealthBarBg");
+        barBg.transform.SetParent(go.transform, false);
+        barBg.transform.localPosition = new Vector3(0f, 0.92f, 0f);
+        barBg.transform.localScale = new Vector3(1.96f, 0.26f, 1f);
+        SpriteRenderer barBgRenderer = barBg.AddComponent<SpriteRenderer>();
+        barBgRenderer.sprite = shared.enemyBarSprite;
+        barBgRenderer.color = new Color(0.05f, 0.04f, 0.06f, 0.75f);
+        barBgRenderer.sortingOrder = 12;
+
+        GameObject barFill = new GameObject("HealthBarFill");
+        barFill.transform.SetParent(go.transform, false);
+        barFill.transform.localPosition = new Vector3(0f, 0.92f, 0f);
+        barFill.transform.localScale = new Vector3(1.8f, 0.18f, 1f);
+        SpriteRenderer barFillRenderer = barFill.AddComponent<SpriteRenderer>();
+        barFillRenderer.sprite = shared.enemyBarSprite;
+        barFillRenderer.color = new Color(0.93f, 0.30f, 0.22f, 1f);
+        barFillRenderer.sortingOrder = 13;
+        turret.healthFill = barFill.transform;
     }
 
     static GameObject CreateInvisibleWall(float x, float centerY)
@@ -2293,6 +2479,26 @@ public static class PrototypeBuilder
         return prefab.GetComponent<SpriteBurst>();
     }
 
+    // Smaller blue/grey burst used when a shield soldier's shield breaks.
+    static SpriteBurst CreateShieldBreakPrefab()
+    {
+        GameObject go = new GameObject("ShieldBreakBurst");
+        SpriteBurst burst = go.AddComponent<SpriteBurst>();
+        burst.sprite = PixelArt.SolidSprite("shield_spark", Color.white);
+        burst.count = 7;
+        burst.speedMin = 1.8f;
+        burst.speedMax = 4f;
+        burst.lifetime = 0.38f;
+        burst.shardScale = 0.7f;
+        burst.sortingOrder = 12;
+        burst.palette = new[] { new Color(0.55f, 0.82f, 1f), new Color(0.82f, 0.92f, 1f), Color.white };
+
+        string path = PrefabDir + "/ShieldBreakBurst.prefab";
+        GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, path);
+        UnityEngine.Object.DestroyImmediate(go);
+        return prefab.GetComponent<SpriteBurst>();
+    }
+
     // Prefab with a short sprite-debris burst, spawned when an enemy dies.
     static SpriteBurst CreateBurstPrefab()
     {
@@ -2433,6 +2639,44 @@ public static class PrototypeBuilder
         catch (Exception e)
         {
             Debug.LogError("[Inspect] failed: " + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    // Read-only check for the newly added gameplay pieces: turrets, score HUD, flyer health
+    // bars, shield durability and the final settlement overlay.
+    public static void InspectFeaturesBatch()
+    {
+        try
+        {
+            string[] stages = { Stage1Path, Stage2Path, Stage3Path, Stage4Path, Stage5Path };
+            foreach (string path in stages)
+            {
+                EditorSceneManager.OpenScene(path);
+                Turret[] turrets = UnityEngine.Object.FindObjectsOfType<Turret>(true);
+                Enemy[] enemies = UnityEngine.Object.FindObjectsOfType<Enemy>(true);
+                FlyingEnemy[] flyers = UnityEngine.Object.FindObjectsOfType<FlyingEnemy>(true);
+                ScoreUI score = UnityEngine.Object.FindObjectOfType<ScoreUI>(true);
+                SettlementUI settlement = UnityEngine.Object.FindObjectOfType<SettlementUI>(true);
+                int shielded = 0;
+                foreach (Enemy enemy in enemies) if (enemy.shielded) shielded++;
+                int flyerBars = 0;
+                foreach (FlyingEnemy flyer in flyers) if (flyer.healthFill != null) flyerBars++;
+                Debug.Log("[Features] " + path
+                    + " turrets=" + turrets.Length
+                    + " enemies=" + enemies.Length
+                    + " shielded=" + shielded
+                    + " flyers=" + flyers.Length
+                    + " flyerBars=" + flyerBars
+                    + " scoreHud=" + (score != null)
+                    + " settlement=" + (settlement != null));
+            }
+            Debug.Log("[Features] done");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[Features] failed: " + e);
             EditorApplication.Exit(1);
         }
     }

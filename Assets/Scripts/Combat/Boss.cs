@@ -136,6 +136,7 @@ public class Boss : MonoBehaviour
     void Die()
     {
         dead = true;
+        ScoreSystem.Add(50);
         if (healthBarRoot != null) healthBarRoot.SetActive(false);
         if (arenaWall != null) arenaWall.SetActive(false);
         if (gate != null) gate.SetActive(false);

@@ -14,6 +14,7 @@ public class FlyingEnemy : MonoBehaviour
     public float driftSpeed = 1.6f;
     public float patrolRange = 2.5f;
     public SpriteBurst deathBurst;
+    public Transform healthFill;
 
     SpriteRenderer spriteRenderer;
     Sprite[] frames;
@@ -24,6 +25,8 @@ public class FlyingEnemy : MonoBehaviour
     int frameIndex;
     float frameTimer;
     float flashTimer;
+    float fullBarScale;
+    float fullBarWidth;
     int facing = 1;
 
     void Awake()
@@ -33,6 +36,16 @@ public class FlyingEnemy : MonoBehaviour
         phase = Random.Range(0f, Mathf.PI * 2f);
         health = maxHealth;
         nextFireTime = Time.time + Random.Range(0.8f, fireInterval);
+
+        if (healthFill != null)
+        {
+            fullBarScale = healthFill.localScale.x;
+            SpriteRenderer fillRenderer = healthFill.GetComponent<SpriteRenderer>();
+            float spriteWidth = fillRenderer != null && fillRenderer.sprite != null
+                ? fillRenderer.sprite.bounds.size.x
+                : 0.5f;
+            fullBarWidth = fullBarScale * spriteWidth;
+        }
     }
 
     public void SetFrames(Sprite[] f)
@@ -101,6 +114,7 @@ public class FlyingEnemy : MonoBehaviour
     public void TakeDamage(int amount)
     {
         health -= amount;
+        RefreshBar();
         if (health > 0)
         {
             flashTimer = 0.08f;
@@ -108,7 +122,23 @@ public class FlyingEnemy : MonoBehaviour
             return;
         }
 
+        ScoreSystem.Add(10);
         if (deathBurst != null) Instantiate(deathBurst, transform.position, Quaternion.identity);
         Destroy(gameObject);
+    }
+
+    void RefreshBar()
+    {
+        if (healthFill == null || fullBarWidth <= 0f) return;
+
+        float fraction = Mathf.Clamp01((float)health / Mathf.Max(1, maxHealth));
+        Vector3 scale = healthFill.localScale;
+        scale.x = fullBarScale * fraction;
+        healthFill.localScale = scale;
+
+        Vector3 position = healthFill.localPosition;
+        position.x = -fullBarWidth * 0.5f * (1f - fraction);
+        healthFill.localPosition = position;
+        healthFill.gameObject.SetActive(fraction > 0f);
     }
 }

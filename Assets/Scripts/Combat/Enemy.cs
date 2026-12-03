@@ -22,8 +22,11 @@ public class Enemy : MonoBehaviour
     [Header("Shield")]
     public bool shielded;
     public SpriteRenderer shieldRenderer;
+    public int shieldMaxHealth = 8;
+    public SpriteBurst shieldBreakBurst;
 
     int health;
+    int shieldHealth;
     float originX;
     int direction = 1;
     int facing = 1;
@@ -38,6 +41,7 @@ public class Enemy : MonoBehaviour
     void Awake()
     {
         health = maxHealth;
+        shieldHealth = shieldMaxHealth;
         originX = transform.position.x;
         animator = GetComponent<CharacterAnimator>();
         spriteRenderer = GetComponent<SpriteRenderer>();
@@ -135,13 +139,19 @@ public class Enemy : MonoBehaviour
 
     public void TakeDamage(int amount, Vector3 hitPosition)
     {
-        // A frontal, roughly horizontal hit is absorbed by the shield. Jump shots from above
-        // and shots from behind still connect.
+        // A frontal, roughly horizontal hit is absorbed by the shield until its durability runs
+        // out. The breaking hit carries through to the soldier's health.
         if (shielded && BlocksFromFront(hitPosition))
         {
-            shieldFlashTimer = 0.12f;
-            if (shieldRenderer != null) shieldRenderer.color = new Color(1f, 0.92f, 0.6f);
-            return;
+            shieldHealth -= Mathf.Max(1, amount);
+            if (shieldHealth > 0)
+            {
+                shieldFlashTimer = 0.12f;
+                if (shieldRenderer != null) shieldRenderer.color = new Color(1f, 0.92f, 0.6f);
+                return;
+            }
+
+            BreakShield();
         }
 
         health -= amount;
@@ -152,13 +162,26 @@ public class Enemy : MonoBehaviour
             flashTimer = 0.08f;
             if (spriteRenderer != null) spriteRenderer.color = new Color(1f, 0.55f, 0.55f);
         }
-        else if (deathBurst != null)
+        else
         {
-            Instantiate(deathBurst, transform.position, Quaternion.identity);
+            ScoreSystem.Add(10);
+            if (deathBurst != null) Instantiate(deathBurst, transform.position, Quaternion.identity);
         }
 
         RefreshBar();
         if (health <= 0) gameObject.SetActive(false);
+    }
+
+    void BreakShield()
+    {
+        shielded = false;
+        if (shieldRenderer == null) return;
+
+        if (shieldBreakBurst != null)
+        {
+            Instantiate(shieldBreakBurst, shieldRenderer.transform.position, Quaternion.identity);
+        }
+        shieldRenderer.gameObject.SetActive(false);
     }
 
     bool BlocksFromFront(Vector3 hitPosition)

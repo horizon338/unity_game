@@ -13,6 +13,7 @@ public class MainMenuUI : MonoBehaviour
     void Awake()
     {
         Time.timeScale = 1f;
+        ScoreSystem.ResetRun();
 
         if (startButton != null) startButton.onClick.AddListener(StartGame);
         if (levelSelectButton != null) levelSelectButton.onClick.AddListener(OpenLevelSelect);
@@ -21,6 +22,7 @@ public class MainMenuUI : MonoBehaviour
 
     void StartGame()
     {
+        ScoreSystem.BeginRun();
         SceneManager.LoadScene("Stage01");
     }
 

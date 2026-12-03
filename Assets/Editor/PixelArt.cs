@@ -394,6 +394,105 @@ public static class PixelArt
         return Import("shield", t, true, Ppu);
     }
 
+    // Stationary armoured turret: tracked base, dome, red sensor and a right-facing barrel.
+    // The gameplay script flips the sprite and muzzle to face the player.
+    public static Sprite TurretSprite()
+    {
+        int w = 24;
+        int h = 20;
+        Texture2D t = NewTex(w, h);
+
+        Color k = Hex("#1B1F24");
+        Color metal = Hex("#6E747A");
+        Color metalL = Hex("#A8AEB4");
+        Color metalD = Hex("#454B51");
+        Color red = Hex("#D94A3C");
+        Color redHi = Hex("#FFD166");
+
+        // Tracked base.
+        for (int y = 0; y <= 4; y++)
+        {
+            for (int x = 3; x <= 20; x++)
+            {
+                Color c = metalD;
+                if (y == 4) c = metalL;
+                if (x == 3 || x == 20 || y == 0) c = k;
+                if (y <= 3 && (x - 5) % 4 == 0) c = k;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Main body.
+        for (int y = 5; y <= 12; y++)
+        {
+            int inset = (y == 5 || y == 12) ? 1 : 0;
+            for (int x = 4 + inset; x <= 19 - inset; x++)
+            {
+                Color c = metal;
+                if (x == 4 + inset || x == 19 - inset) c = k;
+                if (y == 12) c = metalL;
+                if (y == 5) c = metalD;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Rounded dome.
+        for (int y = 13; y <= 17; y++)
+        {
+            int inset = y == 17 ? 3 : (y == 16 ? 1 : 0);
+            for (int x = 6 + inset; x <= 17 - inset; x++)
+            {
+                Color c = metal;
+                if (x == 6 + inset || x == 17 - inset) c = k;
+                if (y == 17) c = metalL;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Barrel.
+        for (int y = 9; y <= 11; y++)
+        {
+            for (int x = 15; x <= 23; x++)
+            {
+                Color c = metal;
+                if (y == 11) c = metalL;
+                if (y == 9) c = metalD;
+                if (x == 23) c = k;
+                if (y == 10 && x >= 18) c = metalL;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Sensor eye and rivets.
+        for (int y = 14; y <= 15; y++)
+        {
+            for (int x = 8; x <= 11; x++) t.SetPixel(x, y, red);
+        }
+        t.SetPixel(9, 15, redHi);
+        t.SetPixel(5, 6, metalL);
+        t.SetPixel(18, 6, metalL);
+        t.SetPixel(5, 11, metalL);
+        t.SetPixel(18, 11, metalL);
+
+        // Dark silhouette outline so the turret reads against every level palette.
+        Color[] px = t.GetPixels();
+        bool[] filled = new bool[w * h];
+        for (int i = 0; i < px.Length; i++) filled[i] = px[i].a > 0f;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int idx = y * w + x;
+                if (!filled[idx]) continue;
+                bool edge = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+                if (!edge) edge = !filled[idx - w] || !filled[idx + w] || !filled[idx - 1] || !filled[idx + 1];
+                if (edge) t.SetPixel(x, y, k);
+            }
+        }
+
+        return Import("turret", t, true, Ppu);
+    }
+
     // Desert flying trooper: jetpack soldier with a two-frame flame flicker.
     public static Sprite[] FlyingEnemyFrames()
     {

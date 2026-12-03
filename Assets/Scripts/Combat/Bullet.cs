@@ -63,6 +63,14 @@ public class Bullet : MonoBehaviour
             return;
         }
 
+        Turret turret = other.GetComponent<Turret>();
+        if (turret != null)
+        {
+            turret.TakeDamage(damage);
+            Release();
+            return;
+        }
+
         if (other.CompareTag("Ground")) Release();
     }
 
