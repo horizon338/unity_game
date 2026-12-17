@@ -25,6 +25,7 @@ public class SettlementUI : MonoBehaviour
     {
         Time.timeScale = 1f;
         ScoreSystem.BeginRun();
+        RunProgress.BeginRun();
         SceneManager.LoadScene("Stage01");
     }
 
@@ -32,6 +33,7 @@ public class SettlementUI : MonoBehaviour
     {
         Time.timeScale = 1f;
         ScoreSystem.ResetRun();
+        RunProgress.ResetRun();
         SceneManager.LoadScene("MainMenu");
     }
 }

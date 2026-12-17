@@ -55,6 +55,14 @@ public class Bullet : MonoBehaviour
             return;
         }
 
+        HelicopterBoss helicopter = other.GetComponent<HelicopterBoss>();
+        if (helicopter != null)
+        {
+            helicopter.TakeDamage(damage);
+            Release();
+            return;
+        }
+
         FlyingEnemy flyer = other.GetComponent<FlyingEnemy>();
         if (flyer != null)
         {

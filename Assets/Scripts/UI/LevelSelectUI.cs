@@ -49,6 +49,7 @@ public class LevelSelectUI : MonoBehaviour, IBeginDragHandler, IDragHandler, IEn
         if (sceneNames == null || sceneNames.Length == 0) return;
         Time.timeScale = 1f;
         ScoreSystem.BeginRun();
+        RunProgress.BeginRun();
         SceneManager.LoadScene(sceneNames[Mathf.Clamp(index, 0, sceneNames.Length - 1)]);
     }
 

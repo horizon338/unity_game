@@ -43,6 +43,7 @@ public static class PrototypeBuilder
         public Sprite shieldSprite;
         public SpriteBurst shieldBreakBurstPrefab;
         public Sprite[] flyingEnemyFrames;
+        public Sprite[] helicopterBossFrames;
         public Sprite turretSprite;
         public Sprite cloudSprite;
         public Sprite vignetteSprite;
@@ -113,6 +114,7 @@ public static class PrototypeBuilder
         public string nextScene;
         public bool stageClearLabel;
         public bool boss;
+        public bool helicopterBoss;
 
         // Difficulty tuning: later stages fire faster and from further away.
         public float enemyFireInterval = 2.6f;
@@ -238,6 +240,7 @@ public static class PrototypeBuilder
             shieldSprite = PixelArt.ShieldSprite(),
             shieldBreakBurstPrefab = CreateShieldBreakPrefab(),
             flyingEnemyFrames = PixelArt.FlyingEnemyFrames(),
+            helicopterBossFrames = PixelArt.HelicopterBossFrames(),
             turretSprite = PixelArt.TurretSprite(),
             cloudSprite = PixelArt.CloudSprite(5001),
             vignetteSprite = PixelArt.VignetteSprite(),
@@ -796,6 +799,7 @@ public static class PrototypeBuilder
             goalPosition = new Vector3(185f, 2f, 0f),
             nextScene = "",
             stageClearLabel = true,
+            helicopterBoss = true,
 
             decoSmall = PixelArt.FactoryPlateSprites(),
             decoBush = PixelArt.FactoryBarrelSprites(),
@@ -992,6 +996,19 @@ public static class PrototypeBuilder
             CreateBoss(shared, goalObject, gate, arenaWall, bossBar, bossFill);
         }
 
+        if (spec.helicopterBoss)
+        {
+            // Final-stage sky arena: the gunship patrols above and unlocks the goal when shot down.
+            GameObject gate = CreateInvisibleWall(182.5f, 8f);
+            GameObject arenaWall = CreateInvisibleWall(160f, 8f);
+            arenaWall.SetActive(false);
+            if (goalObject != null) goalObject.SetActive(false);
+
+            Image bossFill;
+            GameObject bossBar = BuildBossBar(shared, safeGo.transform, out bossFill, "钢铁旋翼");
+            CreateHelicopterBoss(shared, goalObject, gate, arenaWall, bossBar, bossFill);
+        }
+
         if (spec.ambientParticles && spec.ambientSprite != null)
         {
             GameObject ambientGo = new GameObject("AmbientParticles");
@@ -1110,7 +1127,7 @@ public static class PrototypeBuilder
         healthRect.anchorMax = new Vector2(0f, 1f);
         healthRect.pivot = new Vector2(0f, 1f);
         healthRect.anchoredPosition = new Vector2(24f, -86f);
-        healthRect.sizeDelta = new Vector2(300f, 44f);
+        healthRect.sizeDelta = new Vector2(430f, 44f);
 
         GameObject portraitGo = new GameObject("Portrait", typeof(RectTransform), typeof(Image));
         portraitGo.transform.SetParent(healthGo.transform, false);
@@ -1154,9 +1171,31 @@ public static class PrototypeBuilder
         healthFillImage.fillAmount = 1f;
         healthFillImage.raycastTarget = false;
 
+        // Life count after the bar: one full bar equals one life.
+        GameObject livesGo = new GameObject("LivesLabel", typeof(RectTransform), typeof(Text), typeof(Shadow));
+        livesGo.transform.SetParent(healthGo.transform, false);
+        RectTransform livesRect = (RectTransform)livesGo.transform;
+        livesRect.anchorMin = new Vector2(0f, 0.5f);
+        livesRect.anchorMax = new Vector2(0f, 0.5f);
+        livesRect.pivot = new Vector2(0f, 0.5f);
+        livesRect.anchoredPosition = new Vector2(304f, 0f);
+        livesRect.sizeDelta = new Vector2(120f, 44f);
+        Text livesText = livesGo.GetComponent<Text>();
+        livesText.font = font;
+        livesText.text = "×3";
+        livesText.fontSize = 28;
+        livesText.fontStyle = FontStyle.Bold;
+        livesText.alignment = TextAnchor.MiddleLeft;
+        livesText.color = new Color(1f, 0.9f, 0.55f);
+        livesText.raycastTarget = false;
+        Shadow livesShadow = livesGo.GetComponent<Shadow>();
+        livesShadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        livesShadow.effectDistance = new Vector2(2f, -2f);
+
         PlayerHealthBar healthBar = healthGo.GetComponent<PlayerHealthBar>();
         healthBar.player = controller;
         healthBar.fill = healthFillImage;
+        healthBar.livesLabel = livesText;
 
         // Run score, top-left under the health bar.
         GameObject scoreGo = new GameObject("Score", typeof(RectTransform), typeof(Text), typeof(ScoreUI), typeof(Shadow));
@@ -1271,6 +1310,10 @@ public static class PrototypeBuilder
         pauseUi.resumeButton = resumeButton;
         pauseUi.homeButton = homeButton;
 
+        // Death screen, hidden until the last life is spent.
+        GameObject deathPanel = BuildDeathPanel(canvasGo.transform, shared);
+        controller.deathScreen = deathPanel.GetComponent<DeathScreenUI>();
+
         return safeGo;
     }
 
@@ -1383,12 +1426,14 @@ public static class PrototypeBuilder
         "Assets/Scripts/Combat/EnemyBullet.cs",
         "Assets/Scripts/Combat/FlyingEnemy.cs",
         "Assets/Scripts/Combat/Gun.cs",
+        "Assets/Scripts/Combat/HelicopterBoss.cs",
         "Assets/Scripts/Combat/MuzzleFlash.cs",
         "Assets/Scripts/Combat/SpriteAnimator.cs",
         "Assets/Scripts/Combat/SpriteBurst.cs",
         "Assets/Scripts/Combat/Turret.cs",
         "Assets/Scripts/Player/CharacterAnimator.cs",
         "Assets/Scripts/Player/PlayerController.cs",
+        "Assets/Scripts/UI/DeathScreenUI.cs",
         "Assets/Scripts/UI/DpSize.cs",
         "Assets/Scripts/UI/LevelSelectUI.cs",
         "Assets/Scripts/UI/MainMenuUI.cs",
@@ -1651,6 +1696,50 @@ public static class PrototypeBuilder
             new Vector2(0f, 10f), new Vector2(460f, 115f), Color.white);
         homeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonOrange, "返回主页",
             new Vector2(0f, -140f), new Vector2(460f, 115f), Color.white);
+
+        panel.SetActive(false);
+        return panel;
+    }
+
+    // Death overlay shown when the last life's health bar is emptied.
+    static GameObject BuildDeathPanel(Transform parent, Shared shared)
+    {
+        GameObject panel = new GameObject("DeathPanel", typeof(RectTransform), typeof(Image), typeof(DeathScreenUI));
+        panel.transform.SetParent(parent, false);
+        StretchFull((RectTransform)panel.transform);
+        Image dim = panel.GetComponent<Image>();
+        dim.color = new Color(0.02f, 0.03f, 0.05f, 0.86f);
+        dim.raycastTarget = true;
+
+        GameObject card = new GameObject("Card", typeof(RectTransform), typeof(Image));
+        card.transform.SetParent(panel.transform, false);
+        RectTransform cardRect = (RectTransform)card.transform;
+        cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cardRect.pivot = new Vector2(0.5f, 0.5f);
+        cardRect.anchoredPosition = Vector2.zero;
+        cardRect.sizeDelta = new Vector2(760f, 560f);
+        Image cardImage = card.GetComponent<Image>();
+        cardImage.sprite = shared.menuPanel;
+        cardImage.color = Color.white;
+        cardImage.raycastTarget = false;
+
+        CreateMenuText(card.transform, shared.font, "GAME OVER", 60, new Color(1f, 0.45f, 0.35f),
+            new Vector2(0f, 180f), new Vector2(650f, 90f), true);
+        CreateMenuText(card.transform, shared.cjkFont, "生命耗尽", 28, new Color(1f, 0.95f, 0.82f, 0.9f),
+            new Vector2(0f, 108f), new Vector2(500f, 40f));
+        Text scoreText = CreateMenuText(card.transform, shared.font, "000000", 40,
+            new Color(1f, 0.84f, 0.30f), new Vector2(0f, 45f), new Vector2(600f, 60f), true);
+
+        Button restartButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonGreen, "重新游戏",
+            new Vector2(0f, -70f), new Vector2(460f, 105f), Color.white);
+        Button homeButton = CreateMenuButton(card.transform, shared.cjkFont, shared.menuButtonOrange, "返回主页",
+            new Vector2(0f, -195f), new Vector2(460f, 105f), Color.white);
+
+        DeathScreenUI death = panel.GetComponent<DeathScreenUI>();
+        death.scoreText = scoreText;
+        death.restartButton = restartButton;
+        death.homeButton = homeButton;
 
         panel.SetActive(false);
         return panel;
@@ -2357,7 +2446,7 @@ public static class PrototypeBuilder
     }
 
     // Top-centre boss health bar, hidden until the boss wakes up.
-    static GameObject BuildBossBar(Shared shared, Transform parent, out Image fill)
+    static GameObject BuildBossBar(Shared shared, Transform parent, out Image fill, string bossName = "丛林重炮")
     {
         GameObject root = new GameObject("BossBar", typeof(RectTransform));
         root.transform.SetParent(parent, false);
@@ -2378,7 +2467,7 @@ public static class PrototypeBuilder
         nameRect.sizeDelta = new Vector2(760f, 30f);
         Text nameText = nameGo.GetComponent<Text>();
         nameText.font = shared.cjkFont;
-        nameText.text = "丛林重炮";
+        nameText.text = bossName;
         nameText.fontSize = 28;
         nameText.fontStyle = FontStyle.Bold;
         nameText.alignment = TextAnchor.MiddleCenter;
@@ -2456,6 +2545,44 @@ public static class PrototypeBuilder
         boss.healthBarRoot = healthBarRoot;
         boss.healthFill = healthFill;
         boss.activationX = 166f;
+    }
+
+    static void CreateHelicopterBoss(Shared shared, GameObject goal, GameObject gate, GameObject arenaWall,
+        GameObject healthBarRoot, Image healthFill)
+    {
+        GameObject go = new GameObject("HelicopterBoss");
+        go.transform.position = new Vector3(172f, 7.2f, 0f);
+
+        SpriteRenderer renderer = go.AddComponent<SpriteRenderer>();
+        renderer.sprite = shared.helicopterBossFrames[0];
+        renderer.sortingOrder = 9;
+
+        Rigidbody2D body = go.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Kinematic;
+        BoxCollider2D collider = go.AddComponent<BoxCollider2D>();
+        collider.size = new Vector2(3.4f, 1.8f);
+        collider.offset = new Vector2(0f, 0.1f);
+        collider.isTrigger = true;
+
+        GameObject muzzle = new GameObject("Muzzle");
+        muzzle.transform.SetParent(go.transform, false);
+        muzzle.transform.localPosition = new Vector3(1.75f, -0.56f, 0f);
+
+        HelicopterBoss boss = go.AddComponent<HelicopterBoss>();
+        boss.maxHealth = 80;
+        boss.bulletPrefab = shared.enemyBulletPrefab;
+        boss.muzzle = muzzle.transform;
+        boss.frames = shared.helicopterBossFrames;
+        boss.deathBurst = shared.deathBurstPrefab;
+        boss.goal = goal;
+        boss.gate = gate;
+        boss.arenaWall = arenaWall;
+        boss.healthBarRoot = healthBarRoot;
+        boss.healthFill = healthFill;
+        boss.activationX = 163f;
+        boss.centerX = 172f;
+        boss.patrolRange = 6f;
+        boss.hoverY = 7.2f;
     }
 
     // Small dust puff used when the player lands.
@@ -2658,6 +2785,10 @@ public static class PrototypeBuilder
                 FlyingEnemy[] flyers = UnityEngine.Object.FindObjectsOfType<FlyingEnemy>(true);
                 ScoreUI score = UnityEngine.Object.FindObjectOfType<ScoreUI>(true);
                 SettlementUI settlement = UnityEngine.Object.FindObjectOfType<SettlementUI>(true);
+                PlayerController player = UnityEngine.Object.FindObjectOfType<PlayerController>(true);
+                PlayerHealthBar healthBar = UnityEngine.Object.FindObjectOfType<PlayerHealthBar>(true);
+                DeathScreenUI death = UnityEngine.Object.FindObjectOfType<DeathScreenUI>(true);
+                HelicopterBoss helicopter = UnityEngine.Object.FindObjectOfType<HelicopterBoss>(true);
                 int shielded = 0;
                 foreach (Enemy enemy in enemies) if (enemy.shielded) shielded++;
                 int flyerBars = 0;
@@ -2669,7 +2800,13 @@ public static class PrototypeBuilder
                     + " flyers=" + flyers.Length
                     + " flyerBars=" + flyerBars
                     + " scoreHud=" + (score != null)
-                    + " settlement=" + (settlement != null));
+                    + " settlement=" + (settlement != null)
+                    + " maxHealth=" + (player != null ? player.maxHealth.ToString() : "?")
+                    + " livesLabel=" + (healthBar != null && healthBar.livesLabel != null)
+                    + " deathScreen=" + (death != null)
+                    + " playerDeathLink=" + (player != null && player.deathScreen != null)
+                    + " helicopterBoss=" + (helicopter != null)
+                    + " heliGoal=" + (helicopter != null && helicopter.goal != null));
             }
             Debug.Log("[Features] done");
             EditorApplication.Exit(0);

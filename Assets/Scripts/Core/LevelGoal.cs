@@ -15,6 +15,7 @@ public class LevelGoal : MonoBehaviour
         if (triggered) return;
         if (other.GetComponent<PlayerController>() == null) return;
         triggered = true;
+        RunProgress.AddLife();
 
         if (!string.IsNullOrEmpty(nextScene))
         {

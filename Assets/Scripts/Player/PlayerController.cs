@@ -19,8 +19,9 @@ public class PlayerController : MonoBehaviour
     public Gun gun;
     public Transform muzzle;
     public int maxHealth = 5;
-    [Tooltip("Seconds of blinking invulnerability after taking a hit.")]
+    [Tooltip("Seconds of blinking invulnerability after losing a life.")]
     public float invulnerableTime = 1.2f;
+    public DeathScreenUI deathScreen;
     // Auto-fire is controlled by the AUTO button (InputBridge.AutoFire); FIRE fires while held.
 
     [Header("Safety")]
@@ -35,6 +36,7 @@ public class PlayerController : MonoBehaviour
 
     public int Health { get; private set; }
     public int MaxHealth { get { return maxHealth; } }
+    public int Lives { get { return lives; } }
     public float HealthFraction { get { return maxHealth > 0 ? (float)Health / maxHealth : 0f; } }
 
     // Read-only state for visual/effect scripts.
@@ -56,9 +58,13 @@ public class PlayerController : MonoBehaviour
     bool jumping;
     bool jumpCut;
     bool invulnerable;
+    bool dead;
+    int lives;
     float invulnerableTimer;
     float blinkTimer;
     float knockbackTimer;
+    float hitCooldown;
+    float hitFlashTimer;
 
     void Awake()
     {
@@ -75,6 +81,10 @@ public class PlayerController : MonoBehaviour
         InputBridge.OnScreenFireHeld = false;
         InputBridge.OnScreenFireDown = false;
         safePosition = spawnPosition;
+
+        // Lives persist across scene loads; each one is represented by a full health bar.
+        RunProgress.EnsureRunStarted();
+        lives = RunProgress.Lives;
         Health = maxHealth;
     }
 
@@ -85,6 +95,16 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
+        if (dead) return;
+
+        if (hitCooldown > 0f) hitCooldown -= Time.deltaTime;
+        if (hitFlashTimer > 0f)
+        {
+            hitFlashTimer -= Time.deltaTime;
+            if (hitFlashTimer <= 0f && !invulnerable && spriteRenderer != null)
+                spriteRenderer.color = Color.white;
+        }
+
         UpdateInvulnerability();
 
         Vector2 move = InputBridge.Move;
@@ -117,6 +137,12 @@ public class PlayerController : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (dead)
+        {
+            body.velocity = Vector2.zero;
+            return;
+        }
+
         grounded = groundCheck != null && IsGrounded();
         bool landed = grounded && !wasGrounded;
         wasGrounded = grounded;
@@ -203,9 +229,34 @@ public class PlayerController : MonoBehaviour
 
     public void TakeDamage(int amount, float sourceX)
     {
-        if (amount <= 0 || invulnerable) return;
+        if (amount <= 0 || invulnerable || dead || hitCooldown > 0f) return;
 
         Health = Mathf.Max(0, Health - amount);
+        hitCooldown = 0.5f;
+        hitFlashTimer = 0.12f;
+        if (spriteRenderer != null) spriteRenderer.color = new Color(1f, 0.35f, 0.35f);
+
+        // Ordinary hits only drain the current life's bar; no invincibility frames.
+        if (Health > 0) return;
+
+        // The bar is empty: spend one life.
+        lives = RunProgress.LoseLife();
+        if (lives <= 0)
+        {
+            Die();
+            return;
+        }
+
+        // Switching to the next life refills the bar and is the only source of i-frames.
+        Health = maxHealth;
+        GrantLifeInvulnerability(sourceX);
+    }
+
+    void GrantLifeInvulnerability(float sourceX)
+    {
+        hitFlashTimer = 0f;
+        if (spriteRenderer != null) spriteRenderer.color = Color.white;
+
         invulnerable = true;
         invulnerableTimer = invulnerableTime;
         blinkTimer = 0f;
@@ -214,13 +265,14 @@ public class PlayerController : MonoBehaviour
         body.velocity = new Vector2(away * 5f, 7f);
         knockbackTimer = 0.18f;
         if (cameraFollow != null) cameraFollow.Shake(0.22f, 0.22f);
+    }
 
-        if (Health <= 0)
-        {
-            // Out of health: continue from the last footing with a full bar.
-            Health = maxHealth;
-            Respawn();
-        }
+    void Die()
+    {
+        dead = true;
+        Health = 0;
+        if (body != null) body.velocity = Vector2.zero;
+        if (deathScreen != null) deathScreen.Show();
     }
 
     void UpdateInvulnerability()
@@ -234,7 +286,11 @@ public class PlayerController : MonoBehaviour
         if (invulnerableTimer <= 0f)
         {
             invulnerable = false;
-            if (spriteRenderer != null) spriteRenderer.enabled = true;
+            if (spriteRenderer != null)
+            {
+                spriteRenderer.enabled = true;
+                spriteRenderer.color = Color.white;
+            }
         }
     }
 

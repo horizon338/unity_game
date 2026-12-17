@@ -821,6 +821,247 @@ public static class PixelArt
         return t;
     }
 
+    // ------------------------------------------------------------------ final helicopter boss
+
+    public static Sprite[] HelicopterBossFrames()
+    {
+        return new[]
+        {
+            FromTexture("heli_boss_a", BuildHelicopterBoss(0)),
+            FromTexture("heli_boss_b", BuildHelicopterBoss(1)),
+            FromTexture("heli_boss_c", BuildHelicopterBoss(2))
+        };
+    }
+
+    // Factory gunship: armoured fuselage, tinted cockpit, skids, gun pod, tail rotor and a
+    // three-frame main rotor flicker. Faces right; HelicopterBoss flips it toward the player.
+    static Texture2D BuildHelicopterBoss(int frame)
+    {
+        int w = 64;
+        int h = 40;
+        Texture2D t = NewTex(w, h);
+
+        Color k = Hex("#15191E");
+        Color metal = Hex("#5D656C");
+        Color metalL = Hex("#A7AFB6");
+        Color metalD = Hex("#363C42");
+        Color glass = Hex("#3F97D8");
+        Color glassL = Hex("#BFE9FF");
+        Color glassD = Hex("#1E4C74");
+        Color red = Hex("#E5483C");
+        Color redD = Hex("#8C1F18");
+        Color orange = Hex("#E8903F");
+        Color yellow = Hex("#FFD166");
+
+        // Landing skids and struts.
+        for (int x = 22; x <= 46; x++)
+        {
+            t.SetPixel(x, 4, k);
+            t.SetPixel(x, 5, metalD);
+            t.SetPixel(x, 6, metal);
+        }
+        for (int y = 7; y <= 13; y++)
+        {
+            t.SetPixel(29, y, metalD);
+            t.SetPixel(30, y, k);
+            t.SetPixel(41, y, metalD);
+            t.SetPixel(42, y, k);
+        }
+
+        // Tail boom and fin.
+        for (int y = 20; y <= 23; y++)
+        {
+            for (int x = 8; x <= 24; x++)
+            {
+                Color c = metal;
+                if (y == 23) c = metalL;
+                if (y == 20) c = metalD;
+                t.SetPixel(x, y, c);
+            }
+        }
+        for (int y = 23; y <= 32; y++)
+        {
+            for (int x = 5; x <= 10; x++)
+            {
+                Color c = metalD;
+                if (x == 10) c = metal;
+                if (y >= 28 && y <= 30 && x >= 6 && x <= 8) c = red;
+                t.SetPixel(x, y, c);
+            }
+        }
+        t.SetPixel(7, 32, red);
+
+        // Main fuselage.
+        for (int y = 14; y <= 28; y++)
+        {
+            for (int x = 20; x <= 52; x++)
+            {
+                Color c = metal;
+                if (y == 28) c = metalL;
+                if (y == 14) c = metalD;
+                if (x == 20) c = metalD;
+                // Riveted belly panel.
+                if (x >= 24 && x <= 38 && y >= 20 && y <= 24)
+                {
+                    c = (x == 24 || y == 24) ? metalD : metal;
+                    if ((x == 27 || x == 35) && (y == 21 || y == 23)) c = metalL;
+                }
+                // Orange/yellow hazard band.
+                if (y >= 15 && y <= 17 && x >= 24 && x <= 36)
+                    c = ((x / 2) % 2 == 0) ? orange : yellow;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Angled nose.
+        for (int y = 16; y <= 25; y++)
+        {
+            int x0 = 52;
+            int x1 = y >= 18 && y <= 23 ? 56 : 54;
+            for (int x = x0; x <= x1; x++)
+            {
+                Color c = (y == 25) ? metalL : metal;
+                if (y == 16) c = metalD;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Cockpit glass with frame and highlight.
+        for (int y = 19; y <= 26; y++)
+        {
+            for (int x = 43; x <= 53; x++)
+            {
+                Color c = glass;
+                if (y == 19) c = glassD;
+                if (x <= 45) c = glassD;
+                if (y == 26) c = glassL;
+                if (x == 43 || x == 53 || y == 19 || y == 26) c = k;
+                if ((x >= 47 && x <= 50) && (y == 23 || y == 24)) c = glassL;
+                t.SetPixel(x, y, c);
+            }
+        }
+
+        // Engine housing and exhaust.
+        for (int y = 21; y <= 27; y++)
+        {
+            for (int x = 14; x <= 21; x++)
+            {
+                Color c = metalD;
+                if (y == 27) c = metal;
+                if (x == 14) c = k;
+                t.SetPixel(x, y, c);
+            }
+        }
+        t.SetPixel(13, 23, red);
+        t.SetPixel(13, 24, red);
+
+        // Gun pod and barrel.
+        for (int y = 9; y <= 13; y++)
+        {
+            for (int x = 39; x <= 50; x++)
+            {
+                Color c = metalD;
+                if (y == 13) c = metal;
+                if (y == 9) c = k;
+                if (x == 39) c = k;
+                if (x >= 42 && x <= 44 && y >= 11 && y <= 12) c = yellow;
+                t.SetPixel(x, y, c);
+            }
+        }
+        for (int x = 50; x <= 59; x++)
+        {
+            t.SetPixel(x, 10, metalD);
+            t.SetPixel(x, 11, metal);
+            t.SetPixel(x, 12, metalL);
+        }
+        t.SetPixel(59, 10, k);
+        t.SetPixel(59, 11, k);
+        t.SetPixel(59, 12, k);
+        t.SetPixel(60, 11, k);
+
+        // Rotor mast.
+        for (int y = 28; y <= 33; y++)
+        {
+            t.SetPixel(31, y, metalD);
+            t.SetPixel(32, y, metal);
+            t.SetPixel(33, y, metalD);
+        }
+
+        // Tail rotor (three-frame flicker).
+        if (frame == 1)
+        {
+            for (int x = 1; x <= 8; x++) t.SetPixel(x, 30, metalD);
+            for (int x = 2; x <= 7; x++) t.SetPixel(x, 31, metalL);
+        }
+        else
+        {
+            for (int y = 27; y <= 35; y++) t.SetPixel(4, y, metalD);
+            for (int y = 28; y <= 34; y++) t.SetPixel(5, y, metal);
+        }
+
+        // Main rotor (three-frame flicker).
+        if (frame == 0)
+        {
+            for (int x = 4; x <= 59; x++)
+            {
+                t.SetPixel(x, 34, metalD);
+                t.SetPixel(x, 35, metalL);
+            }
+            for (int x = 29; x <= 34; x++)
+            {
+                for (int y = 33; y <= 36; y++) t.SetPixel(x, y, metal);
+            }
+        }
+        else if (frame == 1)
+        {
+            for (int x = 10; x <= 53; x++)
+            {
+                t.SetPixel(x, 34, metalD);
+                t.SetPixel(x, 35, metalL);
+                t.SetPixel(x, 33, metalD);
+            }
+            for (int x = 29; x <= 34; x++)
+            {
+                for (int y = 33; y <= 36; y++) t.SetPixel(x, y, metal);
+            }
+        }
+        else
+        {
+            for (int x = 17; x <= 46; x++)
+            {
+                t.SetPixel(x, 34, metalD);
+                t.SetPixel(x, 35, metalL);
+            }
+            for (int x = 23; x <= 40; x++)
+            {
+                t.SetPixel(x, 32, metalD);
+                t.SetPixel(x, 33, metalL);
+            }
+            for (int x = 29; x <= 34; x++)
+            {
+                for (int y = 33; y <= 36; y++) t.SetPixel(x, y, metal);
+            }
+        }
+
+        // Outline the silhouette.
+        Color[] px = t.GetPixels();
+        bool[] filled = new bool[w * h];
+        for (int i = 0; i < px.Length; i++) filled[i] = px[i].a > 0f;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int idx = y * w + x;
+                if (!filled[idx]) continue;
+                bool edge = x == 0 || x == w - 1 || y == 0 || y == h - 1;
+                if (!edge) edge = !filled[idx - w] || !filled[idx + w] || !filled[idx - 1] || !filled[idx + 1];
+                if (edge) t.SetPixel(x, y, k);
+            }
+        }
+
+        return t;
+    }
+
     // ------------------------------------------------------------------ terrain
 
     public static Sprite[] GroundTops()
